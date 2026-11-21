@@ -1,6 +1,7 @@
 import { moneySchema } from "@contexts/shared/domain/schemas/Money";
 import { PAYMENT_METHODS } from "@contexts/shared/domain/schemas/PaymentMethod";
 import { PAYMENT_STATUSES } from "@contexts/shared/domain/schemas/PaymentStatus";
+import { COLLECTION_STATUSES } from "@contexts/shared/domain/schemas/CollectionStatus";
 import { costBreakdownSchema } from "./CostBreakdown";
 import { discountSchema } from "./Discount";
 import z from "zod";
@@ -49,6 +50,18 @@ export const paymentNoteSchema = z.object({
 
 export type PaymentNotePrimitives = z.infer<typeof paymentNoteSchema>;
 
+/** Seguimiento manual de la cobranza. Sin el refine del back (quién y cuándo
+ * van juntos) por lo mismo que las notas: la regla vive en el back. */
+export const orderCollectionSchema = z.object({
+  status: z.enum(COLLECTION_STATUSES),
+  updatedBy: z.string().nullable(),
+  /** El nombre de quien lo cambió, al momento de cambiarlo. */
+  updatedByName: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+});
+
+export type OrderCollection = z.infer<typeof orderCollectionSchema>;
+
 /**
  * Cada clave defaultea, igual que en el back: un `financials` incompleto se lee
  * como cuenta vacía —o sea, un DRAFT— en vez de tumbar la orden.
@@ -78,6 +91,14 @@ export const orderFinancialsSchema = z.object({
    * es obligatorio: las vistas de `ordersListView` anteriores al campo llegan
    * sin la clave. */
   paymentNotes: z.array(paymentNoteSchema).default([]),
+  /** Pendiente si falta: las órdenes y vistas anteriores al campo no lo
+   * traen, y el back lo quita de la respuesta a quien no es de HQ. */
+  collection: orderCollectionSchema.default({
+    status: "PENDING",
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
+  }),
   // `.prefault` y no `.default`: en zod 4 el default toma el tipo de salida, y
   // acá lo que se quiere es hacer pasar un `{}` por el schema para que actúen
   // los defaults de adentro.

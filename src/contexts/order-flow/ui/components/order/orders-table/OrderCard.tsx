@@ -7,6 +7,7 @@ import { OrderProgressBar } from "../OrderProgressBar";
 import { CurrencyAmount } from "./CurrencyAmount";
 import { OrderActionsMenu } from "./OrderActionsMenu";
 import { OrderPaymentControl } from "./OrderPaymentControl";
+import { OrderCollectionControl } from "./OrderCollectionControl";
 import type { OrderDataAccess } from "./orderTableColumns";
 
 interface OrderCardProps {
@@ -145,7 +146,12 @@ export const OrderCard = ({
         className="flex items-center justify-between gap-2"
         onClick={stopPropagation}
       >
-        <OrderPaymentControl order={order} canEdit={canEdit} />
+        <div className="flex flex-wrap items-center gap-2">
+          <OrderPaymentControl order={order} canEdit={canEdit} />
+          {access.collection && (
+            <OrderCollectionControl order={order} canEdit={canEditHQ} />
+          )}
+        </div>
         <OrderActionsMenu
           order={order}
           canEdit={canEdit}

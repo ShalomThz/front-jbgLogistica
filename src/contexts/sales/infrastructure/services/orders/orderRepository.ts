@@ -2,6 +2,7 @@ import { httpClient, httpClientBlob } from "@contexts/shared/infrastructure/http
 import { ZodError } from "zod";
 import type { AddPaymentRequest } from "../../../application/order/AddPaymentRequest";
 import type { AddPaymentNoteRequest } from "../../../application/order/AddPaymentNoteRequest";
+import type { ChangeCollectionStatusRequest } from "../../../application/order/ChangeCollectionStatusRequest";
 import type { CreateHQOrderRequest } from "../../../application/order/CreateHQOrderRequest";
 import type { CreatePartnerOrderRequest } from "../../../application/order/CreatePartnerOrderRequest";
 import type { EditOrderRequest } from "../../../application/order/EditOrderRequest";
@@ -126,6 +127,16 @@ export const orderRepository = {
     await httpClient<unknown>(`/order/${id}/payment-note`, {
       method: "POST",
       body: JSON.stringify(note),
+    });
+  },
+
+  changeCollectionStatus: async (
+    id: string,
+    data: ChangeCollectionStatusRequest,
+  ): Promise<void> => {
+    await httpClient<unknown>(`/order/${id}/collection-status`, {
+      method: "PUT",
+      body: JSON.stringify(data),
     });
   },
 

@@ -152,6 +152,7 @@ export const OrdersPage = () => {
       shippingData: user ? orderPolicies.viewShippingData(user) : false,
       creator: user ? orderPolicies.viewCreator(user) : false,
       references: user ? orderPolicies.viewReferences(user) : false,
+      collection: user ? orderPolicies.editHQ(user) : false,
     }),
     [user],
   );
@@ -244,6 +245,7 @@ export const OrdersPage = () => {
         limit={limit}
         limitOptions={LIMIT_OPTIONS}
         showStoreFilter={canListAllOrders}
+        showCollectionFilter={access.collection}
         columnsMenu={
           <OrderColumnsMenu
             columns={allowedOrderColumns(ORDER_COLUMNS, access)}

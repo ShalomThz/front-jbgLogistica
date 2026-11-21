@@ -20,6 +20,9 @@ export interface OrderTableFilterState {
   statusFilter: string;
   storeFilter: string;
   paymentFilter: string;
+  /** Estatus de cobranza, o "all". Solo lo ve y lo usa HQ: el back rechaza el
+   * filtro a quien no puede ver la cobranza. */
+  collectionFilter: string;
   boxFilter: string;
   nameSort: NameSort;
   dateSort: DateSort;
@@ -41,6 +44,7 @@ const initialState: OrderTableFilterState = {
   statusFilter: "all",
   storeFilter: "all",
   paymentFilter: "all",
+  collectionFilter: "all",
   boxFilter: "all",
   nameSort: "none",
   dateSort: "desc",
@@ -110,6 +114,21 @@ function toCriteria(
     filters.push({ field: "financials.isPaid", filterOperator: "=", value: true });
   } else if (state.paymentFilter === "unpaid") {
     filters.push({ field: "financials.isPaid", filterOperator: "=", value: false });
+  }
+  if (state.collectionFilter === "PENDING") {
+    // Las órdenes anteriores al campo no lo traen guardado y se leen como
+    // Pendiente: `$in` con null también encuentra las que no tienen la clave.
+    filters.push({
+      field: "financials.collection.status",
+      filterOperator: "IN",
+      value: ["PENDING", null],
+    });
+  } else if (state.collectionFilter !== "all") {
+    filters.push({
+      field: "financials.collection.status",
+      filterOperator: "=",
+      value: state.collectionFilter,
+    });
   }
   if (state.boxFilter !== "all") {
     filters.push({ field: "package.boxId", filterOperator: "=", value: state.boxFilter });

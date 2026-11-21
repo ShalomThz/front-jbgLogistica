@@ -13,6 +13,7 @@ import { CurrencyAmount } from "./CurrencyAmount";
 import { LabelPrintMenu } from "./LabelPrintMenu";
 import { OrderActionsMenu } from "./OrderActionsMenu";
 import { OrderPaymentControl } from "./OrderPaymentControl";
+import { OrderCollectionControl } from "./OrderCollectionControl";
 
 /** Lo que las celdas necesitan de la página y no sale de la orden. */
 export interface OrderColumnContext {
@@ -40,6 +41,9 @@ export interface OrderDataAccess {
   shippingData: boolean;
   creator: boolean;
   references: boolean;
+  /** Estatus de cobranza: interno de HQ, como las notas de cobranza
+   * (`orderPolicies.editHQ`). Aquí sí la API lo quita a quien no lo tiene. */
+  collection: boolean;
 }
 
 export interface OrderColumn {
@@ -270,6 +274,16 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     interactive: true,
     cell: (order, ctx) => (
       <OrderPaymentControl order={order} canEdit={ctx.canEdit(order)} />
+    ),
+  },
+  {
+    // Manual: en qué paso va el cobro. Quien lo ve también lo cambia.
+    id: "collection",
+    label: "Cobranza",
+    interactive: true,
+    requires: "collection",
+    cell: (order, ctx) => (
+      <OrderCollectionControl order={order} canEdit={ctx.canEditHQ} />
     ),
   },
   {

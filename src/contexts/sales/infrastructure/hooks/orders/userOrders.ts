@@ -4,6 +4,7 @@ import { orderPolicies } from "@contexts/shared/domain/policies/order.policy";
 import type { Direction, Filter } from "@contexts/shared/domain/services/CreateCriteriaSchema";
 import type { AddPaymentRequest } from "../../../application/order/AddPaymentRequest";
 import type { AddPaymentNoteRequest } from "../../../application/order/AddPaymentNoteRequest";
+import type { ChangeCollectionStatusRequest } from "../../../application/order/ChangeCollectionStatusRequest";
 import type { CreateHQOrderRequest } from "../../../application/order/CreateHQOrderRequest";
 import type { CreatePartnerOrderRequest } from "../../../application/order/CreatePartnerOrderRequest";
 import type { EditOrderRequest } from "../../../application/order/EditOrderRequest";
@@ -111,6 +112,14 @@ export const useOrders = ({
     },
   });
 
+  const changeCollectionStatusMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: ChangeCollectionStatusRequest }) =>
+      orderRepository.changeCollectionStatus(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+    },
+  });
+
   const removePaymentMutation = useMutation({
     mutationFn: ({ id, paymentId }: { id: string; paymentId: string }) =>
       orderRepository.removePayment(id, paymentId),
@@ -170,6 +179,9 @@ export const useOrders = ({
       await clearPaymentsMutation.mutateAsync(id),
     addPaymentNote: async (id: string, data: AddPaymentNoteRequest) =>
       await addPaymentNoteMutation.mutateAsync({ id, data }),
+    changeCollectionStatus: async (id: string, data: ChangeCollectionStatusRequest) =>
+      await changeCollectionStatusMutation.mutateAsync({ id, data }),
+    isChangingCollectionStatus: changeCollectionStatusMutation.isPending,
     // La nota comparte el flag: mientras se guarda se bloquean las demás
     // acciones del libro, porque dos escrituras a la vez pisan una a la otra.
     isSavingPayment:
