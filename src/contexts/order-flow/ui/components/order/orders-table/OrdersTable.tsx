@@ -17,6 +17,7 @@ import {
   ORDER_COLUMNS,
   visibleOrderColumns,
   type OrderColumnContext,
+  type OrderDataAccess,
 } from "./orderTableColumns";
 
 /**
@@ -44,7 +45,7 @@ interface OrdersTableProps {
   canEdit: (order: OrderListView) => boolean;
   canEditHQ: boolean;
   canDelete: (order: OrderListView) => boolean;
-  canViewFinancials: boolean;
+  access: OrderDataAccess;
   /** Qué columnas escondió el usuario. El estado vive en la página, junto al
    * menú que lo cambia, que está en la barra de herramientas. */
   isHidden: (columnId: string) => boolean;
@@ -66,7 +67,7 @@ export const OrdersTable = ({
   canEdit,
   canEditHQ,
   canDelete,
-  canViewFinancials,
+  access,
   isHidden,
   downloadingLabel,
   downloadingInvoice,
@@ -80,9 +81,8 @@ export const OrdersTable = ({
   onDelete,
 }: OrdersTableProps) => {
   const visible = useMemo(
-    () =>
-      visibleOrderColumns(ORDER_COLUMNS, canViewFinancials, isHidden),
-    [canViewFinancials, isHidden],
+    () => visibleOrderColumns(ORDER_COLUMNS, access, isHidden),
+    [access, isHidden],
   );
 
   const ctx: OrderColumnContext = {
@@ -117,7 +117,7 @@ export const OrdersTable = ({
               canEdit={canEdit(order)}
               canEditHQ={canEditHQ}
               canDelete={canDelete(order)}
-              canViewFinancials={canViewFinancials}
+              access={access}
               downloadingLabel={downloadingLabel}
               downloadingInvoice={downloadingInvoice}
               sendingInvoiceOrderId={sendingInvoiceOrderId}

@@ -45,6 +45,7 @@ import { OrderColumnsMenu } from "../components/order/orders-table/OrderColumnsM
 import {
   ORDER_COLUMNS,
   allowedOrderColumns,
+  type OrderDataAccess,
 } from "../components/order/orders-table/orderTableColumns";
 import { useColumnVisibility } from "@contexts/shared/infrastructure/hooks/useColumnVisibility";
 
@@ -143,7 +144,17 @@ export const OrdersPage = () => {
   const canEditPartner = user ? orderPolicies.editPartner(user) : false;
   const canEditHQ = user ? orderPolicies.editHQ(user) : false;
   const canViewReports = user ? orderPolicies.viewReports(user) : false;
-  const canViewFinancials = user ? orderPolicies.viewFinancials(user) : false;
+  // Memoizado: la tabla recalcula sus columnas cuando cambia.
+  const access = useMemo<OrderDataAccess>(
+    () => ({
+      financials: user ? orderPolicies.viewFinancials(user) : false,
+      customerData: user ? orderPolicies.viewCustomerData(user) : false,
+      shippingData: user ? orderPolicies.viewShippingData(user) : false,
+      creator: user ? orderPolicies.viewCreator(user) : false,
+      references: user ? orderPolicies.viewReferences(user) : false,
+    }),
+    [user],
+  );
   const canListAllOrders = user ? orderPolicies.listAll(user) : false;
 
   const canEdit = (order: OrderListView) =>
@@ -235,7 +246,7 @@ export const OrdersPage = () => {
         showStoreFilter={canListAllOrders}
         columnsMenu={
           <OrderColumnsMenu
-            columns={allowedOrderColumns(ORDER_COLUMNS, canViewFinancials)}
+            columns={allowedOrderColumns(ORDER_COLUMNS, access)}
             isHidden={columns.isHidden}
             hiddenCount={columns.hiddenCount}
             onToggle={columns.toggle}
@@ -256,7 +267,7 @@ export const OrdersPage = () => {
         canEdit={canEdit}
         canEditHQ={canEditHQ}
         canDelete={canDelete}
-        canViewFinancials={canViewFinancials}
+        access={access}
         isHidden={columns.isHidden}
         downloadingLabel={downloadingLabel}
         downloadingInvoice={downloadingInvoice}

@@ -19,6 +19,11 @@ export const PERMISSIONS = [
 
   // Order details
   "CAN_VIEW_ORDER_FINANCIALS",
+  // Grupos de datos que el front muestra u oculta (la API todavía no los filtra).
+  "CAN_VIEW_ORDER_CUSTOMER_DATA",
+  "CAN_VIEW_ORDER_SHIPPING_DATA",
+  "CAN_VIEW_ORDER_CREATOR",
+  "CAN_VIEW_ORDER_REFERENCES",
 
   // Customers
   "CAN_LIST_CUSTOMERS",

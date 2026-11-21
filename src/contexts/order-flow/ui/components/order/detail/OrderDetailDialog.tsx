@@ -212,6 +212,11 @@ export const OrderDetailDialog = ({
   const canEditPartner = user ? orderPolicies.editPartner(user) : false;
   const canEditHQ = user ? orderPolicies.editHQ(user) : false;
   const canViewFinancials = user ? orderPolicies.viewFinancials(user) : false;
+  // Grupos de datos: solo deciden qué se pinta, la API manda todo.
+  const canViewCustomer = user ? orderPolicies.viewCustomerData(user) : false;
+  const canViewShipping = user ? orderPolicies.viewShippingData(user) : false;
+  const canViewCreator = user ? orderPolicies.viewCreator(user) : false;
+  const canViewReferences = user ? orderPolicies.viewReferences(user) : false;
   const userCanEdit = order.type === "PARTNER" ? (canEditPartner || canEditHQ) : canEditHQ;
   const userCanCancelShipment = user ? shippingPolicies.cancel(user) : false;
   // Solo en una orden cancelada, igual que en el menú de la tabla.
@@ -286,7 +291,7 @@ export const OrderDetailDialog = ({
         {/* Header box - static */}
         <div className="shrink-0 border-b px-4 pt-8 pb-2 sm:px-6">
         <DialogHeader className="flex-row items-start gap-3 space-y-0">
-          {shipment?.provider && (
+          {canViewShipping && shipment?.provider && (
             <CarrierLogo
               name={shipment.provider.providerName}
               className="size-10 shrink-0 rounded object-contain mt-0.5"
@@ -295,7 +300,7 @@ export const OrderDetailDialog = ({
           <div className="min-w-0 flex-1">
           <DialogTitle className="break-words">
             Orden{" "}
-            {referenceLabel ? (
+            {canViewReferences && referenceLabel ? (
               referenceLabel
             ) : (
               // Sin número de referencia queda el uuid, y con el peso del título
@@ -308,8 +313,12 @@ export const OrderDetailDialog = ({
           </DialogTitle>
           <DialogDescription className="text-sm flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Tienda <span className="font-semibold text-foreground">{order.store.name}</span>
-              {" · "}
+              {canViewCreator && (
+                <>
+                  Tienda <span className="font-semibold text-foreground">{order.store.name}</span>
+                  {" · "}
+                </>
+              )}
               {new Date(order.createdAt).toLocaleString("es-MX", {
                 day: "2-digit",
                 month: "short",
@@ -370,15 +379,20 @@ export const OrderDetailDialog = ({
           >
             <TabsTrigger value="resumen" className="flex-none">Resumen</TabsTrigger>
             <TabsTrigger value="historial" className="flex-none">Historial</TabsTrigger>
-            <TabsTrigger value="clientes" className="flex-none">Clientes</TabsTrigger>
-            <TabsTrigger value="ruta" className="flex-none">Ruta</TabsTrigger>
+            {canViewCustomer && (
+              <TabsTrigger value="clientes" className="flex-none">Clientes</TabsTrigger>
+            )}
+            {canViewCustomer && (
+              <TabsTrigger value="ruta" className="flex-none">Ruta</TabsTrigger>
+            )}
             <TabsTrigger value="paquete" className="flex-none">Paquete</TabsTrigger>
-            {isCompleted && shipment && (
+            {isCompleted && shipment && canViewShipping && (
               <TabsTrigger value="envio" className="flex-none">Envío</TabsTrigger>
             )}
-            {/* Todo lo de acá es plata de JBG —lo que cobra y lo que le cuesta—,
-                así que va detrás del permiso. */}
-            {isCompleted && shipment && canViewFinancials && (
+            {/* Sin permiso de financieros la pestaña se ve igual: el total
+                facturado y el pago son de todos. Lo que esconde —desglose y
+                costo del carrier— lo esconde `OrderFinancialSection` adentro. */}
+            {isCompleted && shipment && (
               <TabsTrigger value="financiero" className="flex-none">
                 Financiero JBG
               </TabsTrigger>
@@ -434,17 +448,24 @@ export const OrderDetailDialog = ({
           <TabsContent value="resumen" className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Ruta */}
+              {/* Sin datos del cliente se queda la recolección, pero no lleva a
+                  la pestaña Ruta, que no existe para ese usuario. */}
               <div
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveTab("ruta")}
+                role={canViewCustomer ? "button" : undefined}
+                tabIndex={canViewCustomer ? 0 : undefined}
+                onClick={() => {
+                  if (canViewCustomer) setActiveTab("ruta");
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
+                  if ((e.key === "Enter" || e.key === " ") && canViewCustomer) {
                     e.preventDefault();
                     setActiveTab("ruta");
                   }
                 }}
-                className="rounded-md border bg-muted/30 p-3 space-y-1 cursor-pointer transition-colors hover:bg-muted/60"
+                className={cn(
+                  "rounded-md border bg-muted/30 p-3 space-y-1",
+                  canViewCustomer && "cursor-pointer transition-colors hover:bg-muted/60",
+                )}
               >
                 {/* Neutra a propósito: el color no decía nada acá —era solo
                     "es otra card"— y gastaba el azul de la marca. La identidad
@@ -453,8 +474,12 @@ export const OrderDetailDialog = ({
                   <Route className="size-4 text-muted-foreground" />
                   Ruta
                 </h4>
-                <DetailRow label="Remitente" value={`${origin.name} — ${origin.address.city}, ${origin.address.province}`} />
-                <DetailRow label="Destinatario" value={`${destination.name} — ${destination.address.city}, ${destination.address.province}`} />
+                {canViewCustomer && (
+                  <>
+                    <DetailRow label="Remitente" value={`${origin.name} — ${origin.address.city}, ${origin.address.province}`} />
+                    <DetailRow label="Destinatario" value={`${destination.name} — ${destination.address.city}, ${destination.address.province}`} />
+                  </>
+                )}
                 <DetailRow
                   label="Recolección"
                   value={
@@ -499,10 +524,10 @@ export const OrderDetailDialog = ({
               </div>
 
               {/* Financiero de JBG: `totalBilled` es lo que JBG cobra por esta
-                  orden —al cliente en una HQ, al socio en una de agente—, así
-                  que va detrás del permiso igual que su pestaña. Lo del agente
-                  con su cliente es la caja de abajo. */}
-              {canViewFinancials && (
+                  orden —al cliente en una HQ, al socio en una de agente—. Sin
+                  permiso de financieros se ve igual: el total facturado y el
+                  pago no son costos internos. Lo del agente con su cliente es
+                  la caja de abajo. */}
               <div
                 role={isCompleted && shipment ? "button" : undefined}
                 tabIndex={isCompleted && shipment ? 0 : undefined}
@@ -578,7 +603,6 @@ export const OrderDetailDialog = ({
                   <DetailRow label="Concepto" value={financials.paymentConcept} />
                 )}
               </div>
-              )}
 
               {/* La caja de enfrente: la otra relación de plata de la orden.
                   Deliberadamente **sin** `canViewFinancials` —el agente no lo
@@ -646,28 +670,33 @@ export const OrderDetailDialog = ({
                 );
               })()}
 
-              {/* Referencias */}
-              <div
-                role={isCompleted && shipment ? "button" : undefined}
-                tabIndex={isCompleted && shipment ? 0 : undefined}
-                onClick={() => {
-                  if (isCompleted && shipment) setActiveTab("envio");
-                }}
-                onKeyDown={(e) => {
-                  if ((e.key === "Enter" || e.key === " ") && isCompleted && shipment) {
-                    e.preventDefault();
-                    setActiveTab("envio");
-                  }
-                }}
-                className={cn(
-                  "rounded-md border p-3 space-y-1",
-                  isCompleted && shipment && "cursor-pointer transition-colors hover:bg-muted/50",
-                )}
-              >
-                <h4 className="text-sm font-semibold mb-2">Referencias</h4>
-                <DetailRow label="N° Factura JBG" value={references.orderNumber ?? "—"} />
-                <DetailRow label="N° Factura Agente" value={references.partnerOrderNumber ?? "—"} />
-              </div>
+              {/* Referencias. Lleva a Envío, que necesita su propio permiso. */}
+              {canViewReferences && (() => {
+                const toShipment = isCompleted && !!shipment && canViewShipping;
+                return (
+                  <div
+                    role={toShipment ? "button" : undefined}
+                    tabIndex={toShipment ? 0 : undefined}
+                    onClick={() => {
+                      if (toShipment) setActiveTab("envio");
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.key === "Enter" || e.key === " ") && toShipment) {
+                        e.preventDefault();
+                        setActiveTab("envio");
+                      }
+                    }}
+                    className={cn(
+                      "rounded-md border p-3 space-y-1",
+                      toShipment && "cursor-pointer transition-colors hover:bg-muted/50",
+                    )}
+                  >
+                    <h4 className="text-sm font-semibold mb-2">Referencias</h4>
+                    <DetailRow label="N° Factura JBG" value={references.orderNumber ?? "—"} />
+                    <DetailRow label="N° Factura Agente" value={references.partnerOrderNumber ?? "—"} />
+                  </div>
+                );
+              })()}
 
               {/* Firma */}
               {order.customerSignature && (
@@ -687,7 +716,7 @@ export const OrderDetailDialog = ({
             </div>
 
             {/* Guía rápida */}
-            {shipment?.label && (
+            {canViewShipping && shipment?.label && (
               <div className="rounded-md border p-3 space-y-1">
                 <h4 className="text-sm font-semibold mb-2">Guía</h4>
                 <DetailRow label="N° Guía" value={shipment.label.trackingNumber ?? "—"} />
@@ -710,8 +739,8 @@ export const OrderDetailDialog = ({
               <PartnerSaleSection
                 orderId={order.id}
                 partnerSale={order.financials.partnerSale}
-                storeName={order.store.name}
-                clientName={origin.name}
+                storeName={canViewCreator ? order.store.name : undefined}
+                clientName={canViewCustomer ? origin.name : undefined}
                 canEdit={userCanEdit && acceptsPayments(order)}
               />
             ) : (
@@ -725,6 +754,7 @@ export const OrderDetailDialog = ({
           </TabsContent>
 
           {/* Clientes */}
+          {canViewCustomer && (
           <TabsContent value="clientes" className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <Users className="size-4 text-muted-foreground" />
@@ -776,8 +806,10 @@ export const OrderDetailDialog = ({
               </div>
             </div>
           </TabsContent>
+          )}
 
           {/* Ruta enviada a la paquetería */}
+          {canViewCustomer && (
           <TabsContent value="ruta">
             <div className="space-y-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -843,6 +875,7 @@ export const OrderDetailDialog = ({
               </div>
             </div>
           </TabsContent>
+          )}
 
           {/* Paquete */}
           <TabsContent value="paquete">
@@ -906,14 +939,15 @@ export const OrderDetailDialog = ({
           </TabsContent>
 
           {/* Envío */}
-          {isCompleted && shipment && (
+          {isCompleted && shipment && canViewShipping && (
             <TabsContent value="envio">
               <OrderShipmentSection shipment={shipment} />
             </TabsContent>
           )}
 
-          {/* Financiero: la plata de JBG. Misma condición que el disparador. */}
-          {isCompleted && shipment && canViewFinancials && (
+          {/* Financiero: la plata de JBG. Misma condición que el disparador; los
+              costos internos los filtra `OrderFinancialSection`. */}
+          {isCompleted && shipment && (
             <TabsContent value="financiero" className="space-y-3">
               <div className="space-y-0.5">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">

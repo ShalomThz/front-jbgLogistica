@@ -7,6 +7,7 @@ import { OrderProgressBar } from "../OrderProgressBar";
 import { CurrencyAmount } from "./CurrencyAmount";
 import { OrderActionsMenu } from "./OrderActionsMenu";
 import { OrderPaymentControl } from "./OrderPaymentControl";
+import type { OrderDataAccess } from "./orderTableColumns";
 
 interface OrderCardProps {
   order: OrderListView;
@@ -14,7 +15,8 @@ interface OrderCardProps {
   canEdit: boolean;
   canEditHQ: boolean;
   canDelete: boolean;
-  canViewFinancials: boolean;
+  /** Los mismos grupos que las columnas de la tabla. */
+  access: OrderDataAccess;
   downloadingLabel: string | null;
   downloadingInvoice: string | null;
   sendingInvoiceOrderId: string | null;
@@ -35,7 +37,7 @@ export const OrderCard = ({
   canEdit,
   canEditHQ,
   canDelete,
-  canViewFinancials,
+  access,
   downloadingLabel,
   downloadingInvoice,
   sendingInvoiceOrderId,
@@ -61,12 +63,16 @@ export const OrderCard = ({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate font-medium">
-            {order.shipment?.provider?.providerName ?? "—"}
-          </div>
-          <div className="truncate text-xs text-muted-foreground">
-            {order.createdBy.name} · {order.store.name}
-          </div>
+          {access.shippingData && (
+            <div className="truncate font-medium">
+              {order.shipment?.provider?.providerName ?? "—"}
+            </div>
+          )}
+          {access.creator && (
+            <div className="truncate text-xs text-muted-foreground">
+              {order.createdBy.name} · {order.store.name}
+            </div>
+          )}
           <div className="text-xs text-muted-foreground">
             {new Date(order.createdAt).toLocaleDateString("es-MX")}{" "}
             {new Date(order.createdAt).toLocaleTimeString("es-MX", {
@@ -79,38 +85,43 @@ export const OrderCard = ({
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-        <div className="min-w-0">
-          <div className="text-xs text-muted-foreground">Cliente</div>
-          <div className="truncate">{order.origin.name}</div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs text-muted-foreground">Destinatario</div>
-          <div className="truncate">{order.destination.name}</div>
-        </div>
-        <div className="col-span-2 min-w-0">
-          <div className="text-xs text-muted-foreground">Destino</div>
-          <div className="truncate">
-            {order.destination.address.city},{" "}
-            {order.destination.address.province}
-          </div>
-        </div>
-        {(order.references.orderNumber ||
-          order.references.partnerOrderNumber) && (
-          <div className="col-span-2 flex gap-4">
-            <div>
-              <div className="text-xs text-muted-foreground">Ref. JBG</div>
-              <div>{order.references.orderNumber ?? "—"}</div>
+        {access.customerData && (
+          <>
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Cliente</div>
+              <div className="truncate">{order.origin.name}</div>
             </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Ref. Agente</div>
-              <div>{order.references.partnerOrderNumber ?? "—"}</div>
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Destinatario</div>
+              <div className="truncate">{order.destination.name}</div>
             </div>
-          </div>
+            <div className="col-span-2 min-w-0">
+              <div className="text-xs text-muted-foreground">Destino</div>
+              <div className="truncate">
+                {order.destination.address.city},{" "}
+                {order.destination.address.province}
+              </div>
+            </div>
+          </>
         )}
+        {access.references &&
+          (order.references.orderNumber ||
+            order.references.partnerOrderNumber) && (
+            <div className="col-span-2 flex gap-4">
+              <div>
+                <div className="text-xs text-muted-foreground">Ref. JBG</div>
+                <div>{order.references.orderNumber ?? "—"}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Ref. Agente</div>
+                <div>{order.references.partnerOrderNumber ?? "—"}</div>
+              </div>
+            </div>
+          )}
       </div>
 
       <div className="flex items-end justify-between gap-2 border-t pt-2 text-sm">
-        {canViewFinancials && (
+        {access.financials && (
           <div>
             <div className="text-xs text-muted-foreground">Total guías</div>
             <CurrencyAmount

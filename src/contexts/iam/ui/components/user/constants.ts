@@ -30,6 +30,10 @@ export const ROLE_PRESETS: { name: string; permissions: Permission[] }[] = [
       "CAN_VIEW_PARTNER_ORDERS",
       "CAN_CREATE_PARTNER_ORDERS",
       "CAN_EDIT_PARTNER_ORDERS",
+      "CAN_VIEW_ORDER_CUSTOMER_DATA",
+      "CAN_VIEW_ORDER_SHIPPING_DATA",
+      "CAN_VIEW_ORDER_CREATOR",
+      "CAN_VIEW_ORDER_REFERENCES",
       "CAN_LIST_CUSTOMERS",
       "CAN_VIEW_CUSTOMERS",
       "CAN_CREATE_CUSTOMERS",
@@ -81,7 +85,11 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   CAN_CHANGE_ORDER_STORE: "Cambiar tienda de la orden",
 
   // Order details
-  CAN_VIEW_ORDER_FINANCIALS: "Ver finanzas de la orden",
+  CAN_VIEW_ORDER_FINANCIALS: "Ver costos internos de la orden",
+  CAN_VIEW_ORDER_CUSTOMER_DATA: "Ver datos del cliente",
+  CAN_VIEW_ORDER_SHIPPING_DATA: "Ver datos de paquetería",
+  CAN_VIEW_ORDER_CREATOR: "Ver creador y tienda",
+  CAN_VIEW_ORDER_REFERENCES: "Ver referencias",
 
   // Customers
   CAN_LIST_CUSTOMERS: "Listar clientes",
@@ -217,7 +225,15 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
 
   // Order details
   CAN_VIEW_ORDER_FINANCIALS:
-    "Ver los costos internos de la orden: total de guías, desglose de costos, tarifa y seguro. El total facturado al cliente siempre es visible.",
+    "Ver los costos internos de la orden: total de guías, desglose de costos (tarifa, extras, descuento) y costo de la paquetería. El total facturado y el estado del pago siempre son visibles.",
+  CAN_VIEW_ORDER_CUSTOMER_DATA:
+    "Ver remitente, destinatario y destino de la orden: columnas de la tabla, pestañas Clientes y Ruta del detalle, y Cliente / Destino en consolidados.",
+  CAN_VIEW_ORDER_SHIPPING_DATA:
+    "Ver la paquetería y el número de rastreo: columnas Compañía y Rastreo, bloque Guía y pestaña Envío del detalle, y Paquetería en consolidados.",
+  CAN_VIEW_ORDER_CREATOR:
+    "Ver quién creó la orden y su tienda: columna Creado por, tienda en el detalle y Agencia en consolidados.",
+  CAN_VIEW_ORDER_REFERENCES:
+    "Ver el número de orden y las referencias de JBG y del agente: columnas Ref. JBG y Ref. Agente, bloque Referencias del detalle y Orden en consolidados.",
 
   // Customers
   CAN_LIST_CUSTOMERS: "Ver la lista de clientes de su propia tienda.",
@@ -374,7 +390,13 @@ export const PERMISSION_GROUPS: {
     {
       label: "Detalles de orden",
       icon: DollarSign,
-      permissions: ["CAN_VIEW_ORDER_FINANCIALS"],
+      permissions: [
+        "CAN_VIEW_ORDER_FINANCIALS",
+        "CAN_VIEW_ORDER_CUSTOMER_DATA",
+        "CAN_VIEW_ORDER_SHIPPING_DATA",
+        "CAN_VIEW_ORDER_CREATOR",
+        "CAN_VIEW_ORDER_REFERENCES",
+      ],
     },
     {
       label: "Clientes",

@@ -43,7 +43,8 @@ interface PartnerTotalCardProps {
   onAddPayment: (data: AddPaymentRequest) => void;
   onRemovePayment: (index: number) => void;
   onClearPayments: () => void;
-  /** `CAN_VIEW_ORDER_FINANCIALS`. Sin esto no se muestran los abonos a JBG. */
+  /** `CAN_VIEW_ORDER_FINANCIALS`. Sin esto solo queda el total a pagar a JBG:
+   * ni tarifa, ni extras, ni abonos. */
   canViewFinancials: boolean;
 }
 
@@ -130,24 +131,21 @@ export function PartnerTotalCard({
               renglones más abajo. El badge dice de dónde salió, porque un precio
               de la tabla y uno escrito a mano se veían idénticos.
 
-              Sin `CAN_VIEW_ORDER_FINANCIALS` el monto se **lee**, no se escribe:
-              es lo que JBG le cobra al socio, y el agente elige el servicio pero
-              no le pone precio. El badge también sobra ahí — sin poder escribir
-              a mano, siempre sale de la tabla. */}
+              Sin `CAN_VIEW_ORDER_FINANCIALS` la tarifa y los extras no se
+              muestran: son el desglose interno, y lo que queda es el total que
+              se le paga a JBG, igual que en la tabla y el detalle. */}
+          {canViewFinancials && (
           <div className="flex items-center justify-between gap-2 text-sm">
             <span className="flex items-center gap-2">
               Tarifa JBG
-              {canViewFinancials && (
-                <Badge
-                  variant={isManualTariff ? "outline" : "secondary"}
-                  className="px-1.5 py-0 text-[10px] font-normal"
-                >
-                  {isManualTariff ? "A mano" : "De la tabla"}
-                </Badge>
-              )}
+              <Badge
+                variant={isManualTariff ? "outline" : "secondary"}
+                className="px-1.5 py-0 text-[10px] font-normal"
+              >
+                {isManualTariff ? "A mano" : "De la tabla"}
+              </Badge>
             </span>
-            {canViewFinancials ? (
-              <div className="relative w-32 shrink-0">
+            <div className="relative w-32 shrink-0">
                 <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                   $
                 </span>
@@ -170,15 +168,11 @@ export function PartnerTotalCard({
                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
                   {tariffCurrency}
                 </span>
-              </div>
-            ) : (
-              <span className="shrink-0 font-semibold tabular-nums">
-                ${tariffAmount.toFixed(2)} {tariffCurrency}
-              </span>
-            )}
+            </div>
           </div>
+          )}
 
-          {COST_BREAKDOWN_FIELDS.map((field) => {
+          {canViewFinancials && COST_BREAKDOWN_FIELDS.map((field) => {
             const val = parseFloat(shippingService.costBreakdown[field]);
             if (!val || val <= 0) return null;
             return (
@@ -189,7 +183,7 @@ export function PartnerTotalCard({
             );
           })}
 
-          <Separator />
+          {canViewFinancials && <Separator />}
 
           <div className="rounded-lg bg-muted/50 p-4 space-y-1">
             <div className="flex items-center justify-between">
@@ -216,7 +210,8 @@ export function PartnerTotalCard({
             <div className="text-2xl font-bold text-blue-600">
               {grandTotal !== null ? `$${grandTotal.toFixed(2)} ${displayCurrency}` : "Calculando..."}
             </div>
-            {(needsTariffConversion || needsCostsConversion) && grandTotal !== null && (
+            {/* El desglose de la conversión también es tarifa y extras. */}
+            {canViewFinancials && (needsTariffConversion || needsCostsConversion) && grandTotal !== null && (
               <div className="text-xs text-muted-foreground space-y-0.5">
                 {needsTariffConversion && (
                   <div>Servicio: ${tariffAmount.toFixed(2)} {tariffCurrency}</div>

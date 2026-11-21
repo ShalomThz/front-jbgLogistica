@@ -30,6 +30,18 @@ export interface OrderColumnContext {
   onDelete: (order: OrderListView) => void;
 }
 
+/**
+ * Qué grupos de datos puede ver el usuario. Cada uno es un permiso
+ * (`orderPolicies.view*`) y solo decide qué se pinta: la API manda todo.
+ */
+export interface OrderDataAccess {
+  financials: boolean;
+  customerData: boolean;
+  shippingData: boolean;
+  creator: boolean;
+  references: boolean;
+}
+
 export interface OrderColumn {
   id: string;
   /** El nombre en el encabezado y en el menú de columnas. */
@@ -46,8 +58,8 @@ export interface OrderColumn {
   interactive?: boolean;
   /** No se puede ocultar: sin esto no queda forma de operar la fila. */
   fixed?: boolean;
-  /** Solo se arma con permiso de ver financieros. */
-  requiresFinancials?: boolean;
+  /** El grupo de datos que hace falta para armarla. */
+  requires?: keyof OrderDataAccess;
   cell: (order: OrderListView, ctx: OrderColumnContext) => ReactNode;
 }
 
@@ -70,6 +82,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "createdBy",
     label: "Creado por",
     className: "hidden md:table-cell",
+    requires: "creator",
     cellClassName: "text-xs max-w-35",
     cell: (order) => (
       <Tooltip>
@@ -91,6 +104,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
   {
     id: "company",
     label: "Compañía",
+    requires: "shippingData",
     cell: (order) => (
       <div className="flex items-center gap-2.5">
         <CarrierLogo
@@ -113,6 +127,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "tracking",
     label: "Rastreo",
     className: "hidden md:table-cell",
+    requires: "shippingData",
     cellClassName: "text-xs",
     cell: (order) =>
       order.shipment?.label?.trackingUrl ? (
@@ -134,6 +149,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "customer",
     label: "Cliente",
     className: "hidden md:table-cell",
+    requires: "customerData",
     cell: (order) => (
       <div>
         <div className="font-medium">{order.origin.name}</div>
@@ -145,6 +161,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "recipient",
     label: "Destinatario",
     className: "hidden md:table-cell",
+    requires: "customerData",
     cell: (order) => (
       <div>
         <div className="font-medium">{order.destination.name}</div>
@@ -158,6 +175,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "destination",
     label: "Destino",
     className: "hidden md:table-cell",
+    requires: "customerData",
     cell: (order) => (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -192,6 +210,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "jbgRef",
     label: "Ref. JBG",
     className: "hidden sm:table-cell",
+    requires: "references",
     cellClassName: "text-xs",
     cell: (order, ctx) => (
       <div className="flex items-center gap-1">
@@ -210,6 +229,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "partnerRef",
     label: "Ref. Agente",
     className: "hidden lg:table-cell",
+    requires: "references",
     cellClassName: "text-xs",
     cell: (order, ctx) => (
       <div className="flex items-center gap-1">
@@ -256,7 +276,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     id: "totalShipping",
     label: "Total guías",
     className: "text-right",
-    requiresFinancials: true,
+    requires: "financials",
     cell: (order) => (
       <CurrencyAmount
         money={order.financials.totalPrice}
@@ -306,20 +326,18 @@ export const ORDER_COLUMNS: OrderColumn[] = [
  */
 export function allowedOrderColumns(
   columns: OrderColumn[],
-  canViewFinancials: boolean,
+  access: OrderDataAccess,
 ): OrderColumn[] {
-  return columns.filter(
-    (column) => !column.requiresFinancials || canViewFinancials,
-  );
+  return columns.filter((column) => !column.requires || access[column.requires]);
 }
 
 /** Las permitidas que además el usuario no escondió. Las fijas nunca se van. */
 export function visibleOrderColumns(
   columns: OrderColumn[],
-  canViewFinancials: boolean,
+  access: OrderDataAccess,
   isHidden: (columnId: string) => boolean,
 ): OrderColumn[] {
-  return allowedOrderColumns(columns, canViewFinancials).filter(
+  return allowedOrderColumns(columns, access).filter(
     (column) => column.fixed || !isHidden(column.id),
   );
 }
