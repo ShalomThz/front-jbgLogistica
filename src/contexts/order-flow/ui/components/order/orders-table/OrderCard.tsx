@@ -146,10 +146,17 @@ export const OrderCard = ({
         className="flex items-center justify-between gap-2"
         onClick={stopPropagation}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <OrderPaymentControl order={order} canEdit={canEdit} />
+        {/* Con etiqueta: dos chips mudos juntos se confundían entre sí. */}
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="space-y-1">
+            <div className="text-[11px] text-muted-foreground">Pago JBG</div>
+            <OrderPaymentControl order={order} canEdit={canEdit} />
+          </div>
           {access.collection && (
-            <OrderCollectionControl order={order} canEdit={canEditHQ} />
+            <div className="space-y-1">
+              <div className="text-[11px] text-muted-foreground">Cobranza</div>
+              <OrderCollectionControl order={order} canEdit={canEditHQ} />
+            </div>
           )}
         </div>
         <OrderActionsMenu

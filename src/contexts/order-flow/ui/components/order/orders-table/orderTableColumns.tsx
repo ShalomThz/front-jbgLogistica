@@ -50,6 +50,8 @@ export interface OrderColumn {
   id: string;
   /** El nombre en el encabezado y en el menú de columnas. */
   label: string;
+  /** Explicación corta junto al encabezado, cuando el nombre no basta. */
+  hint?: string;
   /**
    * Clases que comparten el `<TableHead>` y el `<TableCell>`. Están juntas a
    * propósito: cuando cada uno llevaba las suyas, un `hidden md:table-cell`
@@ -280,6 +282,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     // Manual: en qué paso va el cobro. Quien lo ve también lo cambia.
     id: "collection",
     label: "Cobranza",
+    hint: "Seguimiento manual del cobro: cuenta enviada, pago enviado, confirmado. No cambia el pago; eso es \"Pago JBG\".",
     interactive: true,
     requires: "collection",
     cell: (order, ctx) => (

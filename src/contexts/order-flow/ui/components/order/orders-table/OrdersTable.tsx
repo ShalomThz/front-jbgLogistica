@@ -8,8 +8,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
+import { Info } from "lucide-react";
 import type { LabelSource } from "@contexts/shipping/ui/labels/labelOptions";
 import { useMemo } from "react";
 import { OrderCard } from "./OrderCard";
@@ -140,7 +144,19 @@ export const OrdersTable = ({
             <TableRow>
               {visible.map((column) => (
                 <TableHead key={column.id} className={column.className}>
-                  {column.label}
+                  {column.hint ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex cursor-help items-center gap-1">
+                          {column.label}
+                          <Info className="size-3.5 text-muted-foreground" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-64">{column.hint}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    column.label
+                  )}
                 </TableHead>
               ))}
             </TableRow>

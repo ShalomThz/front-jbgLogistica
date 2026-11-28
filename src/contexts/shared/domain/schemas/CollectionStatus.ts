@@ -17,6 +17,14 @@ export const COLLECTION_STATUS_LABELS: Record<CollectionStatus, string> = {
   CONFIRMED: "Confirmado",
 };
 
+/** Qué significa cada paso, para quien elige en la lista. */
+export const COLLECTION_STATUS_DESCRIPTIONS: Record<CollectionStatus, string> = {
+  PENDING: "Falta mandarle la cuenta al cliente",
+  ACCOUNT_SENT: "Ya tiene la cuenta; falta que pague",
+  PAYMENT_SENT: "Dice que pagó; falta confirmarlo",
+  CONFIRMED: "El pago ya está confirmado",
+};
+
 /** De quién es la pelota (ver `StatusTone`): ámbar cuando HQ tiene que hacer
  * algo —mandar la cuenta, confirmar el pago—, gris mientras se espera al
  * cliente, verde al confirmarse. */
