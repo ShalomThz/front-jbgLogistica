@@ -31,7 +31,11 @@ export const CloverPaymentResultPage = () => {
     );
   }
 
-  const amount = `$${query.data.amount.amount.toFixed(2)} USD`;
+  // El total que de verdad cobró la tarjeta incluye el cargo por
+  // procesamiento — mostrar sólo `amount` (el abono a la orden) le diría al
+  // cliente una cifra distinta a la que ve en su estado de cuenta.
+  const total = query.data.amount.amount + query.data.feeAmount.amount;
+  const amount = `$${total.toFixed(2)} USD`;
   if (query.data.status === "APPROVED") {
     return (
       <Result

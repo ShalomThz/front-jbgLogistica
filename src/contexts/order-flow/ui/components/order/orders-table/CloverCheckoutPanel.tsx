@@ -135,11 +135,16 @@ export const CloverCheckoutPanel = ({
         <div className="space-y-3">
           <div>
             <div className="text-lg font-semibold tabular-nums">
-              {money(checkout.amount.amount)}
+              {money(checkout.amount.amount + checkout.feeAmount.amount)}
             </div>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Abono a la orden {money(checkout.amount.amount)} + cargo por
+              procesamiento (3%) {money(checkout.feeAmount.amount)}
+            </p>
             {!isUSD && exchangeRate && exchangeRate > 0 && (
               <p className="text-xs text-muted-foreground tabular-nums">
-                ≈ ${(checkout.amount.amount / exchangeRate).toFixed(2)} {billedCurrency}
+                ≈ ${(checkout.amount.amount / exchangeRate).toFixed(2)} {billedCurrency}{" "}
+                de abono
               </p>
             )}
             <p className="text-xs text-muted-foreground">
@@ -190,8 +195,10 @@ export const CloverCheckoutPanel = ({
         <div className="space-y-3">
           {checkout?.status === "APPROVED" && (
             <p className="text-sm text-emerald-700 dark:text-emerald-300">
-              Clover confirmó el abono de {money(checkout.amount.amount)}.
-              Puedes generar otro enlace por el saldo restante.
+              Clover cobró {money(checkout.amount.amount + checkout.feeAmount.amount)}{" "}
+              (abono de {money(checkout.amount.amount)} + cargo por
+              procesamiento). Puedes generar otro enlace por el saldo
+              restante.
             </p>
           )}
           {checkout?.status === "DECLINED" && (
@@ -295,6 +302,12 @@ export const CloverCheckoutPanel = ({
               <p className="text-xs text-muted-foreground">
                 Saldo máximo disponible: {money(outstanding)}. Clover procesará
                 el cobro en USD.
+                {isValid && (
+                  <span className="block mt-0.5">
+                    El cliente pagará {money(numericAmount * 1.03)} (incluye
+                    3% de cargo por procesamiento).
+                  </span>
+                )}
                 {!isUSD && exchangeRate && exchangeRate > 0 && numericAmount > 0 && numericAmount <= outstanding && (
                   <span className="block mt-0.5 text-emerald-700 dark:text-emerald-400">
                     Abonará aprox. ${(numericAmount / exchangeRate).toFixed(2)} {billedCurrency} a la orden.
