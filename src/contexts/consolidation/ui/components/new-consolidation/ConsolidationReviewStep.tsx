@@ -8,6 +8,7 @@ import type { DriverListViewPrimitives } from "@contexts/shipping/domain/schemas
 import type { NewConsolidationStep } from "@contexts/consolidation/ui/hooks/useNewConsolidationFlow";
 import { departureFromInput, formatDeparture } from "@contexts/consolidation/domain/departureDate";
 import { TruckVisual } from "@contexts/consolidation/ui/components/TruckVisual";
+import { useCountries } from "@contexts/shared/infrastructure/hooks/useCountries";
 
 interface Props {
   trailers: TrailerPrimitives[];
@@ -67,6 +68,7 @@ export const ConsolidationReviewStep = ({
 }: Props) => {
   const { control } = useFormContext<NewConsolidationFormValues>();
   const values = useWatch({ control });
+  const { names } = useCountries();
 
   const trailer = trailers.find((t) => t.id === values.trailerId);
   const driver = drivers.find((d) => d.id === values.driverId);
@@ -97,8 +99,14 @@ export const ConsolidationReviewStep = ({
       <div className="grid gap-4 md:grid-cols-2">
         <Section icon={Container} title="Ruta" onEdit={() => onEdit("datos")}>
           <Row label="Folio" value={<span className="font-mono">{values.folio}</span>} />
-          <Row label="Origen" value={values.origin} />
-          <Row label="Destino" value={values.destination} />
+          <Row
+            label="Origen"
+            value={`${values.origin} (${names[values.originCountry ?? ""] ?? values.originCountry})`}
+          />
+          <Row
+            label="Destino"
+            value={`${values.destination} (${names[values.destinationCountry ?? ""] ?? values.destinationCountry})`}
+          />
           <Row
             label="Salida"
             value={departure ? formatDeparture(departure) : "Sin fecha"}

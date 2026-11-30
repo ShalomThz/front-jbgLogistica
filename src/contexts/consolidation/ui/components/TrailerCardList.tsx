@@ -34,7 +34,10 @@ export const TrailerCardList = ({ trailers, selectedId, onSelect, labelledBy }: 
     <div
       role="radiogroup"
       aria-labelledby={labelledBy}
-      className="max-h-64 space-y-2 overflow-y-auto pr-0.5"
+      // El scroll recorta lo que sale de la caja: el relleno deja espacio al
+      // anillo de selección y de enfoque, y el margen negativo conserva la
+      // alineación con el resto de la tarjeta.
+      className="-m-1 max-h-64 space-y-2 overflow-y-auto p-1 pr-1.5"
     >
       {trailers.map((t) => {
         const isSelected = t.id === selectedId;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { startOfMonth } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -28,6 +29,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
 import { PageLoader } from "@contexts/shared/ui/components/PageLoader";
@@ -48,20 +53,28 @@ import { formatDeparture } from "@contexts/consolidation/domain/departureDate";
 import { VerificationBar } from "@contexts/consolidation/ui/components/VerificationBar";
 import {
   VERIFICATION_TONE,
+  type ConsolidationCountryMetrics,
   type ConsolidationListItem,
 } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
 import {
-  Boxes,
-  ChevronDown,
+  Box,
+  CalendarDays,
   Container,
   Eye,
   MoreHorizontal,
+  Package,
   Plus,
   RefreshCw,
-  Truck,
+  Ruler,
   TriangleAlert,
   Trash2,
+  Truck,
+  Weight,
 } from "lucide-react";
+import { useCountries } from "@contexts/shared/infrastructure/hooks/useCountries";
+import { StatCard } from "@contexts/consolidation/ui/components/StatCard";
+import { CountryTabs } from "@contexts/consolidation/ui/components/CountryTabs";
+import { DepartureCalendar } from "@contexts/consolidation/ui/components/DepartureCalendar";
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("es-MX", {
@@ -75,29 +88,31 @@ type StageFilter = "all" | (typeof consolidationStages)[number];
 
 const LIMIT = 20;
 
-function QuickStat({
-  label,
-  value,
-  icon: Icon,
-  colorClass,
-}: {
-  label: string;
-  value: number;
-  icon: React.ElementType;
-  colorClass: string;
-}) {
-  return (
-    <Card className="py-0">
-      <CardContent className="flex items-center gap-3 p-4">
-        <div className={`rounded-lg p-2.5 ${colorClass}`}>
-          <Icon className="size-5" />
-        </div>
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-bold">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
+const formatNumber = (value: number) =>
+  value.toLocaleString("es-MX", { maximumFractionDigits: 1 });
+
+const EMPTY_METRICS = {
+  consolidations: 0,
+  orders: 0,
+  weightLb: 0,
+  weightKg: 0,
+  volumeFt3: 0,
+  linearFeet: 0,
+};
+
+/** Los totales del país elegido; con "Todos", la suma de los países (los
+ * mismos números que la pastilla "Todos"). */
+function sumMetrics(countries: ConsolidationCountryMetrics[]) {
+  return countries.reduce(
+    (sum, c) => ({
+      consolidations: sum.consolidations + c.consolidations,
+      orders: sum.orders + c.orders,
+      weightLb: sum.weightLb + c.weightLb,
+      weightKg: sum.weightKg + c.weightKg,
+      volumeFt3: sum.volumeFt3 + c.volumeFt3,
+      linearFeet: sum.linearFeet + c.linearFeet,
+    }),
+    EMPTY_METRICS,
   );
 }
 
@@ -109,11 +124,16 @@ export const ConsolidationsPage = () => {
   const canDelete = user ? consolidationPolicies.delete(user) : false;
 
   const [toDelete, setToDelete] = useState<ConsolidationListItem | null>(null);
-  const [statsOpen, setStatsOpen] = useState(false);
   const [page, setPage] = useState(1);
+  // Aquí y no en el calendario: la pestaña se desmonta al cambiar de vista.
+  const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()));
 
   const { state: filterState, setFilter, criteria } = useConsolidationFilters();
-  const hasFilters = filterState.searchQuery !== "" || filterState.stageFilter !== "all";
+  const hasFilters =
+    filterState.searchQuery !== "" ||
+    filterState.stageFilter !== "all" ||
+    filterState.countryFilter !== "all";
+  const { names: countryNames } = useCountries();
 
   // Otra búsqueda o etapa invalida la página actual. Se ajusta durante el
   // render (como en `DriversPage`): `criteria` está memoizado y sólo cambia
@@ -136,6 +156,12 @@ export const ConsolidationsPage = () => {
     isDeleting,
   } = useConsolidations({ ...criteria, page, limit: LIMIT });
   const { stats } = useConsolidationStats();
+  const byCountry = stats?.byCountry ?? [];
+  const metrics = sumMetrics(
+    filterState.countryFilter === "all"
+      ? byCountry
+      : byCountry.filter((c) => c.country === filterState.countryFilter),
+  );
   // Al eliminar el último de la última página, esa página deja de existir.
   if (pagination && page > Math.max(1, totalPages)) setPage(Math.max(1, totalPages));
 
@@ -180,42 +206,46 @@ export const ConsolidationsPage = () => {
         </div>
       </div>
 
-      {/* Métricas (colapsable) */}
-      <div className="space-y-2">
-        <button
-          type="button"
-          onClick={() => setStatsOpen((v) => !v)}
-          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronDown
-            className={cn("size-3.5 transition-transform", !statsOpen && "-rotate-90")}
-          />
-          Métricas
-        </button>
-        {statsOpen && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <QuickStat
-              label="En preparación"
-              value={stats?.byStage.PREPARACION ?? 0}
-              icon={Boxes}
-              colorClass="bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"
-            />
-            <QuickStat
-              label="En tránsito"
-              value={stats?.byStage.EN_TRANSITO ?? 0}
-              icon={Truck}
-              colorClass="bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400"
-            />
-            <QuickStat
-              label="Cajas cargadas"
-              value={stats?.loadedOrders ?? 0}
-              icon={Container}
-              colorClass="bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
-            />
-          </div>
-        )}
+      <div className="space-y-3">
+        <CountryTabs
+          countries={byCountry}
+          names={countryNames}
+          selected={filterState.countryFilter}
+          onSelect={(country) => setFilter("countryFilter", country)}
+          canCreate={canCreate}
+        />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          <StatCard label="Consolidados" value={formatNumber(metrics.consolidations)} icon={Container} />
+          <StatCard label="Cajas" value={formatNumber(metrics.orders)} icon={Package} />
+          <StatCard label="Libras" value={`${formatNumber(metrics.weightLb)} lb`} icon={Weight} />
+          <StatCard label="Kilogramos" value={`${formatNumber(metrics.weightKg)} kg`} icon={Weight} />
+          <StatCard label="Pies cúbicos" value={`${formatNumber(metrics.volumeFt3)} ft³`} icon={Box} />
+          <StatCard label="Pies lineales" value={`${formatNumber(metrics.linearFeet)} ft`} icon={Ruler} />
+        </div>
       </div>
 
+      <Tabs defaultValue="consolidations" className="min-h-0 flex-1">
+        <TabsList>
+          <TabsTrigger value="consolidations" className="gap-1.5">
+            <Truck className="size-4" />
+            Consolidados
+          </TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-1.5">
+            <CalendarDays className="size-4" />
+            Calendario de salidas
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="calendar" className="mt-3">
+          <DepartureCalendar
+            country={filterState.countryFilter}
+            canView={canView}
+            month={calendarMonth}
+            onMonthChange={setCalendarMonth}
+          />
+        </TabsContent>
+
+        <TabsContent value="consolidations" className="mt-3 flex min-h-0 flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Input
           placeholder="Buscar folio o ruta..."
@@ -322,11 +352,12 @@ export const ConsolidationsPage = () => {
                       </TableCell>
                       <TableCell className="text-sm">
                         {c.origin.label} → {c.destination.label}
-                        {c.plannedDepartureAt && (
-                          <p className="text-xs text-muted-foreground">
-                            Sale {formatDeparture(c.plannedDepartureAt)}
-                          </p>
-                        )}
+                        <p className="text-xs text-muted-foreground">
+                          {countryNames[c.origin.country] ?? c.origin.country} →{" "}
+                          {countryNames[c.destination.country] ?? c.destination.country}
+                          {c.plannedDepartureAt &&
+                            ` · Sale ${formatDeparture(c.plannedDepartureAt)}`}
+                        </p>
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={TONE_OUTLINE[tone]}>
@@ -445,6 +476,8 @@ export const ConsolidationsPage = () => {
           </div>
         </div>
       )}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
         <DialogContent className="sm:max-w-sm">

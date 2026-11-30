@@ -22,6 +22,6 @@ export const consolidationKeys = {
   detail: (id: string) => [...consolidationKeys.all, "detail", id] as const,
   /** Las órdenes que se pueden cargar. Cuelgan de `all`: agregar o quitar
    * órdenes de un consolidado también las invalida. */
-  availableOrders: (search: string) =>
-    [...consolidationKeys.all, "available-orders", search] as const,
+  availableOrders: (search: string, country: string | null) =>
+    [...consolidationKeys.all, "available-orders", search, country] as const,
 };

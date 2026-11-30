@@ -53,6 +53,8 @@ import {
 import { ConsolidationStageTimeline } from "@contexts/consolidation/ui/components/ConsolidationStageTimeline";
 import { ConsolidationAdvanceStageDialog } from "@contexts/consolidation/ui/components/ConsolidationAdvanceStageDialog";
 import { AddOrdersDialog } from "@contexts/consolidation/ui/components/AddOrdersDialog";
+import { StatCard } from "@contexts/consolidation/ui/components/StatCard";
+import { useCountries } from "@contexts/shared/infrastructure/hooks/useCountries";
 import { OrderCommentDialog } from "@contexts/consolidation/ui/components/OrderCommentDialog";
 import { RemoveOrderDialog } from "@contexts/consolidation/ui/components/RemoveOrderDialog";
 import { ConsolidationDepartureDialog } from "@contexts/consolidation/ui/components/ConsolidationDepartureDialog";
@@ -116,37 +118,6 @@ const TAB_LABELS: Record<(typeof TABS)[number], string> = {
   evidencias: "Evidencias",
   historial: "Historial",
 };
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  colorClass = "text-primary",
-  title,
-}: {
-  label: string;
-  value: string | number;
-  icon: React.ElementType;
-  colorClass?: string;
-  /** Detalle completo para el tooltip nativo cuando el valor se trunca (p. ej. placas/licencia). */
-  title?: string;
-}) {
-  return (
-    <Card className="py-0">
-      <CardContent className="flex items-center justify-between gap-2 p-3">
-        <div className="min-w-0">
-          <p className="truncate text-xs text-muted-foreground">{label}</p>
-          <p className="truncate text-xl font-bold" title={title}>
-            {value}
-          </p>
-        </div>
-        <div className={`shrink-0 rounded-full bg-muted p-2 ${colorClass}`}>
-          <Icon className="size-4" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 /** Fila de barra horizontal: una etiqueta, un número y una barra proporcional
  * al mayor valor del conjunto — para que Clientes/Destinos/Espacio se vean
@@ -440,6 +411,9 @@ export const ConsolidationDetailPage = () => {
       .slice(0, 3);
   }, [data]);
 
+  // Antes del return de carga: los hooks van siempre en el mismo orden.
+  const { names: countryNames } = useCountries();
+
   if (isLoading || !data || !consolidation) return <PageLoader />;
 
   const { totalLinearFeet, capacityPercentUsed, isOverCapacity, isLocked, history } = data;
@@ -544,7 +518,23 @@ export const ConsolidationDetailPage = () => {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
                 <MapPin className="size-3.5" />
-                {consolidation.origin.label} → {consolidation.destination.label}
+                {consolidation.origin.label} (
+                {countryNames[consolidation.origin.country] ?? consolidation.origin.country}) →{" "}
+                {consolidation.destination.label} (
+                {countryNames[consolidation.destination.country] ??
+                  consolidation.destination.country}
+                )
+                {canEditDeparture && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-6"
+                    aria-label="Cambiar países"
+                    onClick={() => setDepartureOpen(true)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                )}
               </span>
               <span
                 className="flex items-center gap-1"
@@ -1003,6 +993,16 @@ export const ConsolidationDetailPage = () => {
                                 )}
                               </Badge>
                             </button>
+                            {/* En la primera columna, que siempre se ve: el aviso
+                              no depende del permiso de ver al cliente. */}
+                            {o.hasCountryMismatch && (
+                              <Badge
+                                variant="outline"
+                                className="mt-1 block w-fit border-status-attention/40 text-status-attention-fg"
+                              >
+                                Otro país
+                              </Badge>
+                            )}
                           </TableCell>
                           {canViewReferences && (
                           <TableCell>
@@ -1369,8 +1369,10 @@ export const ConsolidationDetailPage = () => {
           open
           onOpenChange={setDepartureOpen}
           folio={consolidation.folio}
-          initialValue={consolidation.plannedDepartureAt}
-          onSave={(plannedDepartureAt) => updateDetails({ plannedDepartureAt })}
+          plannedDepartureAt={consolidation.plannedDepartureAt}
+          origin={consolidation.origin}
+          destination={consolidation.destination}
+          onSave={updateDetails}
           isSaving={isUpdatingDetails}
         />
       )}
@@ -1388,6 +1390,7 @@ export const ConsolidationDetailPage = () => {
       <AddOrdersDialog
         open={addOrdersOpen}
         onOpenChange={setAddOrdersOpen}
+        consolidationCountry={consolidation.destination.country}
         capacityLinearFeet={consolidation.capacityLinearFeet}
         usedLinearFeet={totalLinearFeet}
         linearFeetDivisor={consolidation.linearFeetDivisor}

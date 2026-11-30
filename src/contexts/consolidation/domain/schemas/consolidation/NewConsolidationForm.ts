@@ -16,7 +16,10 @@ const selectedOrderSchema = z.object({
 export const newConsolidationFormSchema = z.object({
   folio: z.string().trim().min(1, "El folio es requerido"),
   origin: z.string().trim().min(1, "El origen es requerido"),
+  // Código ISO del `CountrySelect`. Sin default: se elige siempre.
+  originCountry: z.string().min(1, "Selecciona un país"),
   destination: z.string().trim().min(1, "El destino es requerido"),
+  destinationCountry: z.string().min(1, "Selecciona un país"),
   // Día de salida planeada (`YYYY-MM-DD`); vacío = sin fecha todavía.
   plannedDepartureAt: z.string(),
   trailerId: z.string().min(1, "Elige un tráiler"),
@@ -32,7 +35,9 @@ export type NewConsolidationFormValues = z.infer<typeof newConsolidationFormSche
 export const newConsolidationDefaultValues: NewConsolidationFormValues = {
   folio: "",
   origin: "",
+  originCountry: "",
   destination: "",
+  destinationCountry: "",
   plannedDepartureAt: "",
   trailerId: "",
   driverId: "",
@@ -46,7 +51,9 @@ export const NEW_CONSOLIDATION_STEP_FIELDS = {
   datos: [
     "folio",
     "origin",
+    "originCountry",
     "destination",
+    "destinationCountry",
     "plannedDepartureAt",
     "trailerId",
     "driverId",
