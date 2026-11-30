@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { OrderListView } from "@contexts/sales/domain/schemas/order/OrderListViewSchemas";
 import { Badge, Button } from "@contexts/shared/shadcn";
-import { ChevronDown } from "lucide-react";
+import { ChevronRight, ReceiptText } from "lucide-react";
 import {
   PAYMENT_STATUS_BADGE_CLASS,
   PAYMENT_STATUS_BUTTON_CLASS,
@@ -61,11 +61,15 @@ export const OrderPaymentControl = ({
       <Button
         variant="outline"
         size="sm"
-        className={`h-7 flex items-center justify-between gap-1 p-4 text-xs ${PAYMENT_STATUS_BUTTON_CLASS[status]}`}
+        // Abre la ventana de abonos, no una lista: recibo + "›" en vez de la
+        // flecha de los selectores, que lo confundía con el de seguimiento.
+        title="Ver y registrar abonos"
+        className={`h-7 flex items-center justify-between gap-1.5 p-4 text-xs ${PAYMENT_STATUS_BUTTON_CLASS[status]}`}
         onClick={() => setLedgerOpen(true)}
       >
+        <ReceiptText className="h-3.5 w-3.5" />
         {statusLabel}
-        <ChevronDown className="h-3 w-3 opacity-50" />
+        <ChevronRight className="h-3 w-3 opacity-50" />
       </Button>
       <PaymentLedgerDialog
         open={ledgerOpen}
