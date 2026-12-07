@@ -15,6 +15,12 @@ export type DateSort = "none" | "asc" | "desc";
 
 export interface OrderTableFilterState {
   searchQuery: string;
+  /** Buscador dedicado por número de orden: igualdad estricta contra
+   * `references.orderNumber`/`partnerOrderNumber` en el back (ver
+   * `FindOrdersUseCase.buildOrderNumberSearch`) — a diferencia de
+   * `searchQuery`, que es texto libre tolerante a typos. Independiente del
+   * buscador general, no lo sustituye. */
+  orderNumberQuery: string;
   originCustomerFilter: string;
   destinationCustomerFilter: string;
   statusFilter: string;
@@ -33,12 +39,14 @@ export interface OrderTableFilterState {
 
 export interface OrderCriteria {
   search?: string;
+  orderNumber?: string;
   filters: Filter[];
   order?: { field: string; direction: Direction };
 }
 
 const initialState: OrderTableFilterState = {
   searchQuery: "",
+  orderNumberQuery: "",
   originCustomerFilter: "all",
   destinationCustomerFilter: "all",
   statusFilter: "all",
@@ -56,6 +64,7 @@ const initialState: OrderTableFilterState = {
 export function useOrderTableFilters() {
   const [state, setState] = useState<OrderTableFilterState>(initialState);
   const debouncedSearch = useDebouncedValue(state.searchQuery, 100);
+  const debouncedOrderNumber = useDebouncedValue(state.orderNumberQuery, 100);
 
   const setFilter = <K extends keyof OrderTableFilterState>(
     key: K,
@@ -72,8 +81,8 @@ export function useOrderTableFilters() {
   const reset = () => setState(initialState);
 
   const criteria = useMemo<OrderCriteria>(
-    () => toCriteria(state, debouncedSearch),
-    [state, debouncedSearch],
+    () => toCriteria(state, debouncedSearch, debouncedOrderNumber),
+    [state, debouncedSearch, debouncedOrderNumber],
   );
 
   return { state, setFilter, reset, criteria };
@@ -82,6 +91,7 @@ export function useOrderTableFilters() {
 function toCriteria(
   state: OrderTableFilterState,
   debouncedSearch: string,
+  debouncedOrderNumber: string,
 ): OrderCriteria {
   const filters: Filter[] = [];
 
@@ -145,6 +155,7 @@ function toCriteria(
 
   return {
     search: debouncedSearch.trim() || undefined,
+    orderNumber: debouncedOrderNumber.trim() || undefined,
     filters,
     order,
   };

@@ -33,6 +33,7 @@ import {
   CreditCard,
   Filter,
   HandCoins,
+  Hash,
   MapPin,
   RefreshCw,
   Search,
@@ -211,6 +212,18 @@ export const OrderFilters = ({
           placeholder="Buscar orden o número de guía..."
           value={filters.searchQuery}
           onChange={(event) => setFilter("searchQuery", event.target.value)}
+          className="pl-9"
+        />
+      </div>
+
+      <div className="relative min-w-[200px]">
+        <Hash className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label="Buscar por número de orden exacto"
+          placeholder="Número de orden exacto..."
+          value={filters.orderNumberQuery}
+          onChange={(event) => setFilter("orderNumberQuery", event.target.value)}
           className="pl-9"
         />
       </div>

@@ -19,6 +19,9 @@ interface UseOrdersOptions {
   enabled?: boolean;
   filters?: Filter[];
   search?: string;
+  /** Buscador dedicado por número de orden: igualdad estricta en el back,
+   * independiente de `search` (texto libre). */
+  orderNumber?: string;
   order?: { field: string; direction: Direction };
   /** Skip the automatic own-store filter (CAN_LIST_ALL_ORDERS). Callers that
    * scope by a different permission — e.g. the route builder — inject their
@@ -32,6 +35,7 @@ export const useOrders = ({
   enabled = true,
   filters = [],
   search,
+  orderNumber,
   order,
   disableStoreScope = false,
 }: UseOrdersOptions = {}) => {
@@ -47,12 +51,21 @@ export const useOrders = ({
   const { data, isLoading, error, refetch } = useQuery<FindOrdersResponse>({
     queryKey: [
       ...ORDERS_QUERY_KEY,
-      { page, limit, search, filters: effectiveFilters, order, storeId: user?.store.id },
+      {
+        page,
+        limit,
+        search,
+        orderNumber,
+        filters: effectiveFilters,
+        order,
+        storeId: user?.store.id,
+      },
     ],
     queryFn: () =>
       orderRepository.find({
         filters: effectiveFilters,
         search,
+        orderNumber,
         order,
         limit,
         offset,
