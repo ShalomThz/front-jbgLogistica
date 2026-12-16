@@ -28,6 +28,7 @@ import { waitForOrderShipment } from "@contexts/shipping/infrastructure/websocke
 import { isLabelRejected } from "@contexts/shipping/domain/schemas/shipment/ShipmentStatuses";
 import { handleOrderError } from "@contexts/order-flow/application/errors/handleOrderError";
 import type { HQOrderStep } from "./useHQOrderFlowForm";
+import { useOrderConsolidationLink } from "./useOrderConsolidationLink";
 
 // The shipment of a new order is created by the backend queue right after the
 // order: it usually exists within milliseconds. The queue retries a failed
@@ -94,6 +95,11 @@ export const useHQOrderSubmission = ({
   const [shipmentPhase, setShipmentPhase] =
     useState<ShipmentPhase>("selecting");
   const { data: orderData } = useOrder(orderId);
+  const {
+    consolidationLinkStatus,
+    triggerConsolidationLink,
+    retryConsolidationLink,
+  } = useOrderConsolidationLink();
 
   const activeStoreId = storeId ?? user?.store.id;
   const { data: store } = useQuery({
@@ -441,6 +447,21 @@ export const useHQOrderSubmission = ({
       setStep("success");
       queryClient.invalidateQueries({ queryKey: ["orders"] });
 
+      // Si se eligió un consolidado al capturar la orden (`OrderReferencesCard`),
+      // recién aquí la orden queda COMPLETED — antes el back la rechazaría
+      // (ver AddOrdersToConsolidationUseCase). Es el "termina su wizard" que
+      // simula, de cara al usuario, crear la orden ya adentro del consolidado.
+      const chosenConsolidationId = form.getValues("orderData.consolidationId");
+      if (chosenConsolidationId && orderId) {
+        const pkgForConsolidation = form.getValues("package");
+        triggerConsolidationLink(orderId, chosenConsolidationId, {
+          length: parseFloat(pkgForConsolidation.length),
+          width: parseFloat(pkgForConsolidation.width),
+          height: parseFloat(pkgForConsolidation.height),
+          unit: pkgForConsolidation.dimensionUnit,
+        });
+      }
+
       // Best-effort inventory decrement: never blocks or fails the flow.
       const pkg = form.getValues("package");
       if (pkg.ownership === "STORE" && pkg.boxId) {
@@ -483,6 +504,8 @@ export const useHQOrderSubmission = ({
     clearRateData,
     submitHQOrder,
     selectAndFulfill,
+    consolidationLinkStatus,
+    retryConsolidationLink,
     rates,
     isLoadingRates,
     ratesError,

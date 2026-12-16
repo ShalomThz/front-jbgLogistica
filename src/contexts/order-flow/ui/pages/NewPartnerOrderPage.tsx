@@ -153,6 +153,7 @@ const NewPartnerOrderPageInner = ({ initialValues, orderId, storeName, storeId, 
       orderData: {
         orderNumber: "",
         partnerOrderNumber: "",
+        consolidationId: null,
       },
     };
     navigate("/orders/new/partner", { replace: true, state: { initialValues: cleaned } });

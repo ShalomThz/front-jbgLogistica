@@ -34,6 +34,7 @@ import {
   applyClientNameSort,
   useOrderTableFilters,
 } from "../hooks/orders/useOrderTableFilters";
+import { useFlushPendingConsolidationLinks } from "@contexts/consolidation/ui/hooks/useFlushPendingConsolidationLinks";
 import { useOrderDialog } from "../hooks/orders/useOrderDialog";
 import { OrderDetailDialog } from "../components/order/detail/OrderDetailDialog";
 import { SendInvoiceEmailDialog } from "../components/order/SendInvoiceEmailDialog";
@@ -52,6 +53,7 @@ import { useColumnVisibility } from "@contexts/shared/infrastructure/hooks/useCo
 const LIMIT_OPTIONS = [10, 20, 50];
 
 export const OrdersPage = () => {
+  useFlushPendingConsolidationLinks();
   const navigate = useNavigate();
   const location = useLocation();
   const highlightOrderId = (location.state as { highlightOrderId?: string } | null)
