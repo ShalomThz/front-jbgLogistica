@@ -3,7 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge, Button, Checkbox, Input } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
-import { Eraser, Package, Search, Trash2 } from "lucide-react";
+import { Eraser, Hash, Package, Search, Trash2 } from "lucide-react";
 import { orderRepository } from "@contexts/sales/infrastructure/services/orders/orderRepository";
 import { useDebouncedValue } from "@contexts/shared/infrastructure/hooks/useDebouncedValue";
 import { useCountries } from "@contexts/shared/infrastructure/hooks/useCountries";
@@ -103,6 +103,10 @@ export const OrderPicker = ({
   consolidationCountry,
 }: Props) => {
   const [search, setSearch] = useState("");
+  // Buscador dedicado por número exacto, aparte de `search` (texto libre) —
+  // mismo par que `OrderFilters` en la tabla de órdenes: "123" aquí nunca
+  // regresa la orden "1234", a diferencia del ranking fuzzy de `search`.
+  const [orderNumber, setOrderNumber] = useState("");
   const [showOtherCountries, setShowOtherCountries] = useState(false);
   const { names: countryNames } = useCountries();
   // Las direcciones guardan el código del `CountrySelect`: basta la igualdad.
@@ -117,13 +121,18 @@ export const OrderPicker = ({
   const canViewReferences = user ? orderPolicies.viewReferences(user) : false;
   const shortId = (orderId: string) => orderId.slice(0, 8).toUpperCase();
   const debouncedSearch = useDebouncedValue(search.trim());
+  const debouncedOrderNumber = useDebouncedValue(orderNumber.trim());
 
   const {
     data, isLoading, isError, fetchNextPage, hasNextPage,
     isFetchingNextPage, refetch,
   } = useInfiniteQuery({
     // Agregar/quitar órdenes invalida también todas las búsquedas del selector.
-    queryKey: consolidationKeys.availableOrders(debouncedSearch, countryFilter),
+    queryKey: consolidationKeys.availableOrders(
+      debouncedSearch,
+      debouncedOrderNumber,
+      countryFilter,
+    ),
     // Sin los 5 minutos de caché del resto (como `useShipment`): lo que se
     // puede cargar cambia por cosas que no pasan aquí —completar una venta,
     // otro consolidado que toma una orden— y con caché se ofrecían órdenes
@@ -146,6 +155,7 @@ export const OrderPicker = ({
             : []),
         ],
         search: debouncedSearch || undefined,
+        orderNumber: debouncedOrderNumber || undefined,
         limit: 50,
         offset: pageParam,
       }),
@@ -231,15 +241,29 @@ export const OrderPicker = ({
           de cada fila (`truncate` es `nowrap`) y empuja a las seleccionadas
           fuera del contenedor. */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Buscar por cliente, número de cliente, referencia o guía…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8"
-            />
+          <div className="flex flex-col gap-2 @md:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                aria-label="Buscar por cliente o número de cliente"
+                placeholder="Buscar por cliente o número de cliente…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <div className="relative @md:w-56">
+              <Hash className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                aria-label="Buscar por número de orden exacto"
+                placeholder="Número de orden exacto…"
+                value={orderNumber}
+                onChange={(e) => setOrderNumber(e.target.value)}
+                className="pl-8"
+              />
+            </div>
           </div>
           {consolidationCountry && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -274,7 +298,7 @@ export const OrderPicker = ({
             <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
               <Package className="size-8 opacity-30" />
               <p className="text-sm">
-                {!debouncedSearch
+                {!debouncedSearch && !debouncedOrderNumber
                   ? "No hay órdenes disponibles para consolidar"
                   : "Sin resultados para esa búsqueda"}
               </p>

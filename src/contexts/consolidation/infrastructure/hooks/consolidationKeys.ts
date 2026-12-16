@@ -21,7 +21,18 @@ export const consolidationKeys = {
   stats: () => [...consolidationKeys.all, "stats"] as const,
   detail: (id: string) => [...consolidationKeys.all, "detail", id] as const,
   /** Las órdenes que se pueden cargar. Cuelgan de `all`: agregar o quitar
-   * órdenes de un consolidado también las invalida. */
-  availableOrders: (search: string, country: string | null) =>
-    [...consolidationKeys.all, "available-orders", search, country] as const,
+   * órdenes de un consolidado también las invalida. `orderNumber` es el
+   * buscador dedicado por número exacto, aparte de `search` (texto libre). */
+  availableOrders: (
+    search: string,
+    orderNumber: string,
+    country: string | null,
+  ) =>
+    [
+      ...consolidationKeys.all,
+      "available-orders",
+      search,
+      orderNumber,
+      country,
+    ] as const,
 };
