@@ -1,3 +1,4 @@
+import { STATUS_CONFIG } from "@/contexts/customer-warehouse/ui/components/PackageCard";
 import { formatCustomerNumber } from "@contexts/shared/domain/formatCustomerNumber";
 import {
   Badge,
@@ -10,38 +11,16 @@ import {
   DialogTitle,
   Separator,
 } from "@contexts/shared/shadcn";
-import { ChevronLeft, ChevronRight, Download, Images, Package, Pencil, Printer, Trash2, X } from "lucide-react";
+import { Boxes, ChevronLeft, ChevronRight, Download, Images, Package, Pencil, Printer, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import type {
-  PackageListViewPrimitives,
-  WarehousePackageStatus,
-} from "../../domain/WarehousePackageSchema";
-
-const STATUS_LABELS: Record<WarehousePackageStatus, string> = {
-  WAREHOUSE: "En bodega",
-  SHIPPED: "Enviado",
-  DELIVERED: "Entregado",
-  REPACKED: "Reempacado",
-  AUTHORIZED: "Autorizado",
-};
-
-const STATUS_VARIANT: Record<
-  WarehousePackageStatus,
-  "default" | "secondary" | "outline" | "destructive"
-> = {
-  WAREHOUSE: "secondary",
-  SHIPPED: "outline",
-  DELIVERED: "default",
-  REPACKED: "secondary",
-  AUTHORIZED: "default",
-};
+import type { PackageListViewPrimitives } from "../../domain/WarehousePackageSchema";
 
 function DetailRow({ label, value }: { label: string; value?: string }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="col-span-2 text-sm">{value}</span>
+      <span className="col-span-2 text-sm">{value || "—"}</span>
     </div>
   );
 }
@@ -113,15 +92,15 @@ export const WarehouseDetailDialog = ({
           if (!v) onClose();
         }}
       >
-        <DialogContent className="flex flex-col w-[95vw] sm:w-auto sm:max-w-2xl md:max-w-3xl max-h-[90vh] pt-8">
+        <DialogContent className="flex flex-col w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[90vh] pt-8">
           <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center justify-between">
               <span className="flex items-center gap-2">
                 <Package className="size-5" />
                 Paquete {pkg.id.slice(0, 8)}
               </span>
-              <Badge variant={STATUS_VARIANT[pkg.status]}>
-                {STATUS_LABELS[pkg.status]}
+              <Badge variant="outline" className={STATUS_CONFIG[pkg.status].badgeClass}>
+                {STATUS_CONFIG[pkg.status].label}
               </Badge>
             </DialogTitle>
             <DialogDescription>Ingresado el {createdDate}</DialogDescription>
@@ -158,7 +137,7 @@ export const WarehouseDetailDialog = ({
               <h4 className="text-sm font-semibold">Información del paquete</h4>
               <div className="rounded-md border p-3 space-y-1">
                 <DetailRow label="Factura oficial" value={pkg.officialInvoice} />
-                <DetailRow label="Folio grupo" value={pkg.groupId?.slice(0, 8) ?? "Sin grupo"} />
+                <DetailRow label="Folio grupo" value={pkg.groupId ? pkg.groupInvoiceNumber || pkg.groupId.slice(0, 8) : "Sin grupo"} />
                 {boxSummaries.map((summary, i) => (
                   <DetailRow key={i} label={`Caja ${i + 1}`} value={summary} />
                 ))}
@@ -198,7 +177,18 @@ export const WarehouseDetailDialog = ({
             </div>
           </div>
 
-          <DialogFooter className="shrink-0">
+          <DialogFooter className="shrink-0 sm:flex-wrap">
+            {onDelete && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive sm:mr-auto"
+                onClick={() => onDelete(pkg)}
+              >
+                <Trash2 className="size-4" />
+                Eliminar
+              </Button>
+            )}
             {onDownloadReceipt && (
               <Button
                 variant="outline"
@@ -206,7 +196,7 @@ export const WarehouseDetailDialog = ({
                 onClick={() => onDownloadReceipt(pkg.id)}
                 disabled={isDownloadingReceipt}
               >
-                <Download className="mr-1.5 size-4" />
+                <Download className="size-4" />
                 {isDownloadingReceipt ? "Generando..." : "Descargar recibo"}
               </Button>
             )}
@@ -217,25 +207,20 @@ export const WarehouseDetailDialog = ({
                 onClick={() => onPrintReceipt(pkg.id)}
                 disabled={isPrintingReceipt}
               >
-                <Printer className="mr-1.5 size-4" />
+                <Printer className="size-4" />
                 {isPrintingReceipt ? "Preparando..." : "Imprimir recibo"}
               </Button>
             )}
-            {onDelete && (
-              <Button variant="outline" size="sm" onClick={() => onDelete(pkg)}>
-                <Trash2 className="mr-1.5 size-4" />
-                Eliminar
+            {onEditGroup && pkg.groupId && (
+              <Button variant="outline" size="sm" onClick={() => onEditGroup(pkg)}>
+                <Boxes className="size-4" />
+                Editar grupo
               </Button>
             )}
             {onEdit && (
               <Button size="sm" onClick={() => onEdit(pkg)}>
-                <Pencil className="mr-1.5 size-4" />
+                <Pencil className="size-4" />
                 Editar
-              </Button>
-            )}
-            {onEditGroup && pkg.groupId && (
-              <Button variant="secondary" size="sm" onClick={() => onEditGroup(pkg)}>
-                Editar grupo
               </Button>
             )}
           </DialogFooter>

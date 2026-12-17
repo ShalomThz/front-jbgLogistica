@@ -26,8 +26,13 @@ export const WarehouseDeleteDialog = ({ pkg, open, onClose, onConfirm, isLoading
           <DialogTitle>Eliminar paquete</DialogTitle>
           <DialogDescription>
             ¿Eliminar el paquete{" "}
-            <span className="font-medium">{pkg.id.slice(0, 8)}</span> con factura{" "}
-            <span className="font-medium">{pkg.officialInvoice}</span>? Esta acción no se puede
+            <span className="font-medium">{pkg.id.slice(0, 8)}</span>
+            {pkg.officialInvoice && (
+              <>
+                {" "}con factura <span className="font-medium">{pkg.officialInvoice}</span>
+              </>
+            )}
+            ? Esta acción no se puede
             deshacer.
           </DialogDescription>
         </DialogHeader>

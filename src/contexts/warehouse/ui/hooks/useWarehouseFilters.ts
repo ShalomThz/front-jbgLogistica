@@ -72,7 +72,7 @@ export const CUSTOMER_REQUESTED_FILTER = "CUSTOMER_REQUESTED";
 
 export function applyWarehouseFilters(
   packages: PackageListViewPrimitives[],
-  filters: Pick<WarehouseFiltersState, "statusFilter" | "dateSort">,
+  filters: Pick<WarehouseFiltersState, "statusFilter" | "nameSort" | "dateSort">,
 ): PackageListViewPrimitives[] {
   const result = packages.filter((p) => {
     if (filters.statusFilter === "all") return true;
@@ -82,7 +82,9 @@ export function applyWarehouseFilters(
     return p.status === filters.statusFilter;
   });
 
-  if (filters.dateSort === "asc") result.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  if (filters.nameSort === "asc") result.sort((a, b) => a.customer.name.localeCompare(b.customer.name));
+  else if (filters.nameSort === "desc") result.sort((a, b) => b.customer.name.localeCompare(a.customer.name));
+  else if (filters.dateSort === "asc") result.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   else if (filters.dateSort === "desc") result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return result;

@@ -15,7 +15,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@contexts/shared/shadcn";
-import type { WarehouseFiltersState, NameSort, DateSort } from "../hooks/useWarehouseFilters";
+import {
+  CUSTOMER_REQUESTED_FILTER,
+  type DateSort,
+  type NameSort,
+  type WarehouseFiltersState,
+} from "../hooks/useWarehouseFilters";
 
 interface WarehouseFiltersProps {
   filters: WarehouseFiltersState;
@@ -29,14 +34,10 @@ interface WarehouseFiltersProps {
 
 const countActiveFilters = (filters: WarehouseFiltersState): number =>
   (filters.statusFilter !== "all" ? 1 : 0) +
-  (filters.nameSort !== "none" ? 1 : 0) +
-  (filters.dateSort !== "none" ? 1 : 0);
+  (filters.nameSort !== "none" || filters.dateSort !== "desc" ? 1 : 0);
 
-const activeSelectClass = (value: string, defaultValue = "all") =>
-  value !== defaultValue ? "ring-2 ring-primary/50" : "";
-
-const activeSortClass = (value: string) =>
-  value !== "none" ? "ring-2 ring-primary/50" : "";
+const selectClass = (isActive: boolean) =>
+  isActive ? "w-full ring-2 ring-primary/50" : "w-full";
 
 export const WarehouseFilters = ({
   filters,
@@ -65,13 +66,13 @@ export const WarehouseFilters = ({
         value={String(limit)}
         onValueChange={(v) => onLimitChange(Number(v))}
       >
-        <SelectTrigger className="w-full sm:w-[130px]">
+        <SelectTrigger className="w-full sm:w-[150px]">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {limitOptions.map((opt) => (
             <SelectItem key={opt} value={String(opt)}>
-              {opt} por pagina
+              {opt} por página
             </SelectItem>
           ))}
         </SelectContent>
@@ -81,8 +82,6 @@ export const WarehouseFilters = ({
         <SheetTrigger asChild>
           <Button
             variant={activeCount > 0 ? "secondary" : "outline"}
-            size="sm"
-            className="gap-1.5"
           >
             <Filter className="size-4" />
             Filtros
@@ -103,13 +102,13 @@ export const WarehouseFilters = ({
             <div className="space-y-1.5">
               <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ArrowDownAZ className="size-3.5" />
-                Ordenar por nombre
+                Ordenar por cliente
               </Label>
               <Select
                 value={filters.nameSort}
                 onValueChange={(v) => setFilter("nameSort", v as NameSort)}
               >
-                <SelectTrigger className={activeSortClass(filters.nameSort)}>
+                <SelectTrigger className={selectClass(filters.nameSort !== "none")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -129,13 +128,13 @@ export const WarehouseFilters = ({
                 value={filters.dateSort}
                 onValueChange={(v) => setFilter("dateSort", v as DateSort)}
               >
-                <SelectTrigger className={activeSortClass(filters.dateSort)}>
+                <SelectTrigger className={selectClass(filters.nameSort === "none" && filters.dateSort !== "desc")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Sin orden</SelectItem>
-                  <SelectItem value="desc">Mas reciente</SelectItem>
-                  <SelectItem value="asc">Mas antiguo</SelectItem>
+                  <SelectItem value="desc">Más reciente</SelectItem>
+                  <SelectItem value="asc">Más antiguo</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -148,11 +147,12 @@ export const WarehouseFilters = ({
                 Estado
               </Label>
               <Select value={filters.statusFilter} onValueChange={(v) => setFilter("statusFilter", v)}>
-                <SelectTrigger className={activeSelectClass(filters.statusFilter)}>
+                <SelectTrigger className={selectClass(filters.statusFilter !== "all")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value={CUSTOMER_REQUESTED_FILTER}>Solicitados por cliente</SelectItem>
                   <SelectItem value="WAREHOUSE">En bodega</SelectItem>
                   <SelectItem value="AUTHORIZED">Autorizado</SelectItem>
                   <SelectItem value="SHIPPED">Enviado</SelectItem>

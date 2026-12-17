@@ -25,7 +25,7 @@ export const GroupContainerCard = ({
   const allSameStatus = groupItems.every((p) => p.status === groupItems[0].status);
   const groupStatus = allSameStatus ? groupItems[0].status : null;
   const config = groupStatus ? STATUS_CONFIG[groupStatus] : null;
-  const label = invoiceLabel ?? `Grupo ${groupKey.slice(0, 6).toUpperCase()}`;
+  const label = invoiceLabel || `Grupo ${groupKey.slice(0, 6).toUpperCase()}`;
 
   return (
     <div className="rounded-xl border border-dashed bg-muted/20 p-4 space-y-3">

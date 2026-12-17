@@ -73,6 +73,7 @@ export const CustomerWarehousePage = () => {
   const [editGroupTarget, setEditGroupTarget] = useState<{
     groupId: string;
     status: WarehousePackageStatus;
+    invoiceNumber: string;
   } | null>(null);
   const [groupInvoiceMap, setGroupInvoiceMap] = useState<Record<string, string | undefined>>({});
 
@@ -160,7 +161,11 @@ export const CustomerWarehousePage = () => {
 
   const openEditGroup = (pkg: PackageListViewPrimitives) => {
     if (!pkg.groupId) return;
-    setEditGroupTarget({ groupId: pkg.groupId, status: pkg.status });
+    setEditGroupTarget({
+      groupId: pkg.groupId,
+      status: pkg.status,
+      invoiceNumber: pkg.groupInvoiceNumber ?? "",
+    });
   };
 
   const handleEditGroup = async (groupId: string, payload: EditPackageGroupRequest) => {
@@ -531,6 +536,7 @@ export const CustomerWarehousePage = () => {
         open={!!editGroupTarget}
         groupId={editGroupTarget?.groupId ?? null}
         initialStatus={editGroupTarget?.status ?? "WAREHOUSE"}
+        initialInvoiceNumber={editGroupTarget?.invoiceNumber ?? ""}
         isLoading={isEditingPackageGroup}
         onClose={() => setEditGroupTarget(null)}
         onSave={handleEditGroup}

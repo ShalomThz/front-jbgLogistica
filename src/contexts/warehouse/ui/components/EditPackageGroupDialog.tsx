@@ -33,6 +33,7 @@ type Props = {
     open: boolean;
     groupId: string | null;
     initialStatus: WarehousePackageStatus;
+    initialInvoiceNumber: string;
     isLoading?: boolean;
     onClose: () => void;
     onSave: (groupId: string, payload: EditPackageGroupRequest) => Promise<void>;
@@ -42,23 +43,30 @@ export function EditPackageGroupDialog({
     open,
     groupId,
     initialStatus,
+    initialInvoiceNumber,
     isLoading,
     onClose,
     onSave,
 }: Props) {
-    const [invoiceNumber, setInvoiceNumber] = useState("");
+    const [invoiceNumber, setInvoiceNumber] = useState(initialInvoiceNumber);
     const [status, setStatus] = useState<WarehousePackageStatus>(initialStatus);
 
     useEffect(() => {
-        if (open) setStatus(initialStatus);
-    }, [open, initialStatus]);
+        if (!open) return;
+        setStatus(initialStatus);
+        setInvoiceNumber(initialInvoiceNumber);
+    }, [open, initialStatus, initialInvoiceNumber]);
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!groupId) return;
 
+        const trimmedInvoice = invoiceNumber.trim();
+
         await onSave(groupId, {
-            invoiceNumber: invoiceNumber.trim() || undefined,
+            // Vaciar una factura existente se envía como "": si se omite, el back
+            // la borra de los paquetes pero la conserva en el grupo.
+            invoiceNumber: trimmedInvoice || (initialInvoiceNumber ? "" : undefined),
             status,
         });
     };
@@ -92,7 +100,7 @@ export function EditPackageGroupDialog({
                             onValueChange={(value) => setStatus(value as WarehousePackageStatus)}
                             disabled={isLoading}
                         >
-                            <SelectTrigger>
+                            <SelectTrigger className="w-full">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

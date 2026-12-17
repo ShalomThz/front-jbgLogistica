@@ -22,6 +22,7 @@ import { cn } from "@contexts/shared/shadcn/lib/utils";
 import { PageLoader } from "@contexts/shared/ui/components/PageLoader";
 import { exportWarehousePackages } from "@contexts/warehouse/domain/services/exportWarehousePackages";
 import {
+  Boxes,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -111,6 +112,7 @@ export const WarehousePage = () => {
   const [editGroupTarget, setEditGroupTarget] = useState<{
     groupId: string;
     status: WarehousePackageStatus;
+    invoiceNumber: string;
   } | null>(null);
   const [groupInvoiceMap, setGroupInvoiceMap] = useState<Record<string, string | undefined>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -208,7 +210,12 @@ export const WarehousePage = () => {
 
   const openEditGroup = (pkg: PackageListViewPrimitives) => {
     if (!pkg.groupId) return;
-    setEditGroupTarget({ groupId: pkg.groupId, status: pkg.status });
+    setEditGroupTarget({
+      groupId: pkg.groupId,
+      status: pkg.status,
+      // Sin la factura actual, guardar sólo el estado la borraría de los paquetes.
+      invoiceNumber: pkg.groupInvoiceNumber ?? "",
+    });
   };
 
   const handleEditGroup = async (groupId: string, payload: EditPackageGroupRequest) => {
@@ -228,6 +235,11 @@ export const WarehousePage = () => {
   const handleEditFromDetail = (pkg: PackageListViewPrimitives) => {
     closeDetail();
     setEditPkg(pkg);
+  };
+
+  const handleEditGroupFromDetail = (pkg: PackageListViewPrimitives) => {
+    closeDetail();
+    openEditGroup(pkg);
   };
 
   const handleDeleteFromDetail = (pkg: PackageListViewPrimitives) => {
@@ -267,39 +279,54 @@ export const WarehousePage = () => {
   );
   const customerRequestedCount = packages.filter((p) => p.groupRequestedByCustomer).length;
 
+  // Mientras se recarga sólo se atenúan la tabla y la paginación, para poder
+  // seguir escribiendo en el buscador.
+  const fetchingClass = cn(
+    "transition-opacity duration-200",
+    isFetching && "opacity-60 pointer-events-none",
+  );
+
   if (isLoading) {
     return <PageLoader text="Cargando paquetes..." />;
   }
 
   return (
-    <div className={cn("flex flex-col h-full min-h-0 gap-4 transition-opacity duration-200", isFetching && "opacity-60 pointer-events-none")}>
+    <div className="flex flex-col h-full min-h-0 gap-4">
       {/* ── Header ── */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Bodega</h1>
           <p className="text-sm text-muted-foreground">
-            {inWarehouse} paquetes en bodega · {total} total
+            {total} paquetes · {inWarehouse} en bodega en esta página
             {pendingCustomerGroupIds.size > 0 && (
               <>
                 {" · "}
-                <span className="font-semibold text-amber-600">
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
                   {pendingCustomerGroupIds.size} grupo{pendingCustomerGroupIds.size === 1 ? "" : "s"} por procesar
                 </span>
               </>
             )}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="icon" onClick={() => { resetFilters(); refetch(); }}>
-            <RefreshCw className="size-4" />
-          </Button>
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            onClick={() => setCreateGroupOpen(true)}
-            disabled={selectedPackageIds.length < 2 || isCreatingPackageGroup}
+            size="icon"
+            aria-label="Limpiar filtros y actualizar"
+            onClick={() => { resetFilters(); refetch(); }}
           >
-            Agrupar paquetes seleccionados ({selectedPackageIds.length})
+            <RefreshCw className="size-4" />
           </Button>
+          {selectedPackageIds.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => setCreateGroupOpen(true)}
+              disabled={selectedPackageIds.length < 2 || isCreatingPackageGroup}
+            >
+              <Boxes className="size-4" />
+              Agrupar ({selectedPackageIds.length})
+            </Button>
+          )}
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" />
             Registrar Paquete
@@ -319,23 +346,21 @@ export const WarehousePage = () => {
       />
 
       {/* ── Status pills ── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         <button
           type="button"
           onClick={() => setFilter("statusFilter", "all")}
           className={cn(
-            "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-200",
+            "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
             filters.statusFilter === "all"
-              ? "bg-linear-to-r from-blue-600 to-blue-500 text-white border-transparent hover:scale-105"
-              : "bg-slate-100 text-slate-600 border-slate-200 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50",
+              ? "bg-primary text-primary-foreground border-transparent"
+              : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
           Todos
           <span className={cn(
             "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none",
-            filters.statusFilter === "all"
-              ? "bg-white/25 backdrop-blur-sm"
-              : "bg-slate-200 text-slate-700"
+            filters.statusFilter === "all" ? "bg-primary-foreground/20" : "bg-muted text-foreground",
           )}>
             {packages.length}
           </span>
@@ -351,19 +376,14 @@ export const WarehousePage = () => {
               )
             }
             className={cn(
-              "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-200",
+              "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
               filters.statusFilter === CUSTOMER_REQUESTED_FILTER
-                ? "bg-linear-to-r from-amber-500 to-amber-400 text-white border-transparent hover:scale-105"
-                : "bg-amber-50 text-amber-700 border-amber-200 hover:border-amber-400 hover:bg-amber-100",
+                ? "bg-amber-100 text-amber-800 border-current dark:bg-amber-500/20 dark:text-amber-300"
+                : "bg-background text-amber-700 border-amber-300 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-500/40 dark:hover:bg-amber-500/10",
             )}
           >
             Solicitados por cliente
-            <span className={cn(
-              "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none",
-              filters.statusFilter === CUSTOMER_REQUESTED_FILTER
-                ? "bg-white/25 backdrop-blur-sm"
-                : "bg-amber-200 text-amber-800"
-            )}>
+            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none">
               {customerRequestedCount}
             </span>
           </button>
@@ -380,18 +400,16 @@ export const WarehousePage = () => {
               type="button"
               onClick={() => setFilter("statusFilter", isActive ? "all" : status)}
               className={cn(
-                "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-200",
+                "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
                 isActive
-                  ? cn(config.badgeClass, "hover:scale-105")
-                  : "bg-slate-100 text-slate-600 border-slate-200 hover:border-slate-400 hover:text-slate-800 hover:bg-slate-200",
+                  ? cn(config.badgeClass, "border-current dark:border-current")
+                  : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {config.label}
               <span className={cn(
                 "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none",
-                isActive
-                  ? "bg-white/25 backdrop-blur-sm"
-                  : "bg-slate-200 text-slate-700"
+                isActive ? "bg-foreground/10" : "bg-muted text-foreground",
               )}>
                 {count}
               </span>
@@ -401,7 +419,7 @@ export const WarehousePage = () => {
       </div>
 
       {/* ── Table ── */}
-      <div className="rounded-lg border min-h-0 overflow-hidden [&>div]:max-h-full [&>div]:overflow-auto">
+      <div className={cn("rounded-lg border min-h-0 overflow-hidden [&>div]:max-h-full [&>div]:overflow-auto", fetchingClass)}>
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
@@ -432,9 +450,11 @@ export const WarehousePage = () => {
                 const samplePkg = groupItems[0];
                 const isExpanded = isUngrouped || expandedGroups.has(groupKey);
 
-                const groupRowBgClass = groupStatus
-                  ? STATUS_CONFIG[groupStatus].rowBgClass
-                  : "bg-muted/40 hover:bg-muted/40";
+                const groupRowBgClass = isUngrouped
+                  ? "hover:bg-transparent"
+                  : groupStatus
+                    ? STATUS_CONFIG[groupStatus].rowBgClass
+                    : "bg-muted/40 hover:bg-muted/60";
 
                 return (
                   <Fragment key={groupKey}>
@@ -447,7 +467,7 @@ export const WarehousePage = () => {
                     >
                       <TableCell colSpan={9}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-sm">
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
                             {!isUngrouped && (
                               <ChevronDown
                                 className={cn(
@@ -470,7 +490,7 @@ export const WarehousePage = () => {
                             <span className="text-muted-foreground hidden sm:inline">
                               {samplePkg.customer.name} · {samplePkg.store.name}
                             </span>
-                            {groupStatus && (
+                            {!isUngrouped && groupStatus && (
                               <Badge
                                 variant="outline"
                                 className={cn("text-xs", STATUS_CONFIG[groupStatus].badgeClass)}
@@ -481,7 +501,7 @@ export const WarehousePage = () => {
                             {!isUngrouped && samplePkg.groupRequestedByCustomer && (
                               <Badge
                                 variant="outline"
-                                className="text-xs bg-amber-100 text-amber-800 border-amber-300"
+                                className="text-xs bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40"
                               >
                                 Cliente solicitó envío
                               </Badge>
@@ -518,7 +538,7 @@ export const WarehousePage = () => {
                             />
                           ) : null}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className={cn(!isUngrouped && "pl-6")}>
                           <span className="font-mono text-sm">{p.officialInvoice || p.id.slice(0, 8)}</span>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell text-sm">
@@ -548,7 +568,7 @@ export const WarehousePage = () => {
                               onValueChange={(v) => handleStatusChange(p.id, v as WarehousePackageStatus)}
                               disabled={updatingStatusId === p.id}
                             >
-                              <SelectTrigger className="h-7 w-36 text-xs">
+                              <SelectTrigger size="sm" className="w-36 text-xs">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -575,9 +595,11 @@ export const WarehousePage = () => {
 
       {/* ── Pagination ── */}
       {pagination && total > 0 && (
-        <div className="flex items-center justify-between">
+        <div className={cn("flex flex-wrap items-center justify-between gap-2", fetchingClass)}>
           <p className="text-sm text-muted-foreground">
             Mostrando {from}–{to} de {total}
+            {filters.statusFilter !== "all" &&
+              ` · ${filtered.length} de ${packages.length} en esta página con el filtro`}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -611,7 +633,7 @@ export const WarehousePage = () => {
         open={!!selected}
         onClose={closeDetail}
         onEdit={handleEditFromDetail}
-        onEditGroup={openEditGroup}
+        onEditGroup={handleEditGroupFromDetail}
         onDelete={handleDeleteFromDetail}
         onDownloadReceipt={downloadReceipt}
         isDownloadingReceipt={isDownloadingReceipt}
@@ -651,6 +673,7 @@ export const WarehousePage = () => {
         open={!!editGroupTarget}
         groupId={editGroupTarget?.groupId ?? null}
         initialStatus={editGroupTarget?.status ?? "WAREHOUSE"}
+        initialInvoiceNumber={editGroupTarget?.invoiceNumber ?? ""}
         isLoading={isEditingPackageGroup}
         onClose={() => setEditGroupTarget(null)}
         onSave={handleEditGroup}

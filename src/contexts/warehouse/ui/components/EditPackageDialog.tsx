@@ -283,7 +283,7 @@ export function EditPackageDialog({ open, onClose, pkg, onSave, isLoading }: Pro
               control={control}
               render={({ field }) => (
                 <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {warehousePackageStatuses.map((s) => (
                       <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>
@@ -427,7 +427,7 @@ export function EditPackageDialog({ open, onClose, pkg, onSave, isLoading }: Pro
                         control={control}
                         render={({ field }) => (
                           <Select value={field.value} onValueChange={field.onChange}>
-                            <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                            <SelectTrigger size="sm" className="w-full"><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="cm">cm</SelectItem>
                               <SelectItem value="in">in</SelectItem>
@@ -454,7 +454,7 @@ export function EditPackageDialog({ open, onClose, pkg, onSave, isLoading }: Pro
                       control={control}
                       render={({ field }) => (
                         <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectTrigger size="sm" className="w-full"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="kg">kg</SelectItem>
                             <SelectItem value="lb">lb</SelectItem>
