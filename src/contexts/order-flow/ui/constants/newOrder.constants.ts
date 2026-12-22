@@ -26,6 +26,7 @@ const baseDefaults = {
   orderData: {
     orderNumber: "",
     partnerOrderNumber: "",
+    consolidationId: null,
   },
   sender: { ...emptyContactWithAddress },
   recipient: { ...emptyContactWithAddress },

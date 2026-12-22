@@ -15,10 +15,13 @@ import type {
   AddOrdersToConsolidationResponse,
 } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
 import { OrderPicker, type SelectedOrder } from "@contexts/consolidation/ui/components/OrderPicker";
+import { addOrdersWarning } from "@contexts/consolidation/domain/addOrdersWarning";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** País de destino del consolidado: el picker muestra primero esas órdenes. */
+  consolidationCountry: string;
   capacityLinearFeet: number;
   usedLinearFeet: number;
   linearFeetDivisor: number;
@@ -38,6 +41,7 @@ interface Props {
 export const AddOrdersDialog = ({
   open,
   onOpenChange,
+  consolidationCountry,
   capacityLinearFeet,
   usedLinearFeet,
   linearFeetDivisor,
@@ -57,11 +61,9 @@ export const AddOrdersDialog = ({
           section: o.section || null,
         })),
       });
-      toast.success(
-        result.capacityWarning
-          ? "Órdenes agregadas — el consolidado quedó por encima de su capacidad declarada"
-          : "Órdenes agregadas al consolidado",
-      );
+      const warning = addOrdersWarning(result);
+      if (warning) toast.warning(`Órdenes agregadas — ${warning}`);
+      else toast.success("Órdenes agregadas al consolidado");
       onOpenChange(false);
       setSelection([]);
     } catch (error) {
@@ -86,6 +88,7 @@ export const AddOrdersDialog = ({
           <OrderPicker
             selected={selection}
             onChange={setSelection}
+            consolidationCountry={consolidationCountry}
             capacityLinearFeet={capacityLinearFeet}
             usedLinearFeet={usedLinearFeet}
             linearFeetDivisor={linearFeetDivisor}

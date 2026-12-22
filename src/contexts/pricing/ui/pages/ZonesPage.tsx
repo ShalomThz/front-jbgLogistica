@@ -36,10 +36,7 @@ import { pricingPolicies } from "@contexts/shared/domain/policies/pricing.policy
 const LIMIT_OPTIONS = [10, 20, 50];
 
 export const ZonesPage = () => {
-  const { countries } = useCountries();
-  const countryNames: Record<string, string> = Object.fromEntries(
-    countries.map((c) => [c.code, c.name]),
-  );
+  const { names: countryNames } = useCountries();
 
   // Las opciones salen del catálogo completo y no de la página visible: filtrar
   // por un estado que quedó en la página 3 tiene que ser posible.

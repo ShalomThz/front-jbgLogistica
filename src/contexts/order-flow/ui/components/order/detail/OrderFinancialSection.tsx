@@ -69,6 +69,23 @@ export const OrderFinancialSection = ({
 
   const status = resolvePaymentStatus(financials);
 
+  // Comisión de tarjeta que pagó el cliente encima de sus abonos Clover. Es
+  // plata aparte: no abona a la orden, por eso va sumada por moneda y fuera
+  // del saldo. Cada abono ya muestra la suya; el total sólo aporta con varios.
+  const feePayments = payments.filter(
+    (p) => (p.externalReference?.feeAmount?.amount ?? 0) > 0,
+  );
+  const cloverFees =
+    feePayments.length < 2
+      ? []
+      : Object.entries(
+          feePayments.reduce<Record<string, number>>((acc, p) => {
+            const fee = p.externalReference!.feeAmount!;
+            acc[fee.currency] = (acc[fee.currency] ?? 0) + fee.amount;
+            return acc;
+          }, {}),
+        ).map(([currency, amount]) => ({ currency, amount }));
+
   // Saldo en la moneda del total (null con monedas mixtas → no se resta).
   const balance = resolveBilledBalance(financials);
   const remaining = balance?.pending ?? null;
@@ -250,12 +267,33 @@ export const OrderFinancialSection = ({
                         {p.concept}
                       </p>
                     )}
+                    {p.externalReference?.feeAmount &&
+                      p.externalReference.feeAmount.amount > 0 && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          + {formatMoney(p.externalReference.feeAmount)} de
+                          comisión Clover
+                        </p>
+                      )}
                   </div>
                   <span className="shrink-0 tabular-nums">
                     {formatMoney(p.amount)}
                   </span>
                 </div>
               ))
+            )}
+            {cloverFees.length > 0 && (
+              <div className="space-y-1 border-t pt-2">
+                {cloverFees.map((fee) => (
+                  <MoneyRow
+                    key={fee.currency}
+                    label="Comisión Clover total"
+                    value={formatMoney(fee)}
+                  />
+                ))}
+                <p className="text-xs text-muted-foreground">
+                  La pagó el cliente con la tarjeta; no suma a lo abonado.
+                </p>
+              </div>
             )}
             {financials.paymentConcept && (
               <p className="border-t pt-2 text-xs text-muted-foreground">

@@ -34,6 +34,7 @@ import {
   applyClientNameSort,
   useOrderTableFilters,
 } from "../hooks/orders/useOrderTableFilters";
+import { useFlushPendingConsolidationLinks } from "@contexts/consolidation/ui/hooks/useFlushPendingConsolidationLinks";
 import { useOrderDialog } from "../hooks/orders/useOrderDialog";
 import { OrderDetailDialog } from "../components/order/detail/OrderDetailDialog";
 import { SendInvoiceEmailDialog } from "../components/order/SendInvoiceEmailDialog";
@@ -45,12 +46,14 @@ import { OrderColumnsMenu } from "../components/order/orders-table/OrderColumnsM
 import {
   ORDER_COLUMNS,
   allowedOrderColumns,
+  type OrderDataAccess,
 } from "../components/order/orders-table/orderTableColumns";
 import { useColumnVisibility } from "@contexts/shared/infrastructure/hooks/useColumnVisibility";
 
 const LIMIT_OPTIONS = [10, 20, 50];
 
 export const OrdersPage = () => {
+  useFlushPendingConsolidationLinks();
   const navigate = useNavigate();
   const location = useLocation();
   const highlightOrderId = (location.state as { highlightOrderId?: string } | null)
@@ -143,7 +146,14 @@ export const OrdersPage = () => {
   const canEditPartner = user ? orderPolicies.editPartner(user) : false;
   const canEditHQ = user ? orderPolicies.editHQ(user) : false;
   const canViewReports = user ? orderPolicies.viewReports(user) : false;
-  const canViewFinancials = user ? orderPolicies.viewFinancials(user) : false;
+  // Memoizado: la tabla recalcula sus columnas cuando cambia.
+  const access = useMemo<OrderDataAccess>(
+    () => ({
+      financials: user ? orderPolicies.viewFinancials(user) : false,
+      collection: user ? orderPolicies.editHQ(user) : false,
+    }),
+    [user],
+  );
   const canListAllOrders = user ? orderPolicies.listAll(user) : false;
 
   const canEdit = (order: OrderListView) =>
@@ -233,9 +243,10 @@ export const OrdersPage = () => {
         limit={limit}
         limitOptions={LIMIT_OPTIONS}
         showStoreFilter={canListAllOrders}
+        showCollectionFilter={access.collection}
         columnsMenu={
           <OrderColumnsMenu
-            columns={allowedOrderColumns(ORDER_COLUMNS, canViewFinancials)}
+            columns={allowedOrderColumns(ORDER_COLUMNS, access)}
             isHidden={columns.isHidden}
             hiddenCount={columns.hiddenCount}
             onToggle={columns.toggle}
@@ -256,7 +267,7 @@ export const OrdersPage = () => {
         canEdit={canEdit}
         canEditHQ={canEditHQ}
         canDelete={canDelete}
-        canViewFinancials={canViewFinancials}
+        access={access}
         isHidden={columns.isHidden}
         downloadingLabel={downloadingLabel}
         downloadingInvoice={downloadingInvoice}

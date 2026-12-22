@@ -64,6 +64,7 @@ describe("CloverCheckoutPanel", () => {
     publicToken: "public-1",
     href: "https://checkout.clover.test/session-1",
     amount: { amount: 35.5, currency: "USD" as const },
+    feeAmount: { amount: 1.07, currency: "USD" as const },
     status: "PENDING" as const,
     cloverPaymentId: null,
     createdBy: "user-1",
@@ -90,7 +91,9 @@ describe("CloverCheckoutPanel", () => {
       "href",
       "https://checkout.clover.test/session-1",
     );
-    expect(screen.getByText("$35.50 USD")).toBeInTheDocument();
+    expect(screen.getByText("$36.57 USD")).toBeInTheDocument();
+    expect(screen.getByText(/\$35\.50 USD/)).toBeInTheDocument();
+    expect(screen.getByText(/\$1\.07 USD/)).toBeInTheDocument();
   });
 
   it("lets the employee choose to email the origin", async () => {
@@ -245,7 +248,7 @@ describe("CloverCheckoutPanel", () => {
       />,
     );
 
-    expect(screen.getByText("$35.50 USD")).toBeInTheDocument();
+    expect(screen.getByText("$36.57 USD")).toBeInTheDocument();
     // 35.50 / 0.05 = 710 MXN
     expect(screen.getByText(/≈ \$710.00 MXN/)).toBeInTheDocument();
   });

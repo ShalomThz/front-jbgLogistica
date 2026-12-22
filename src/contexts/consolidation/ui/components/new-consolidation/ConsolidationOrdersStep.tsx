@@ -7,9 +7,9 @@ import { DEFAULT_LINEAR_FEET_DIVISOR } from "@contexts/consolidation/domain/calc
  * opcional: se pueden agregar después desde el consolidado. */
 export const ConsolidationOrdersStep = () => {
   const { control, setValue } = useFormContext<NewConsolidationFormValues>();
-  const [orders, capacity, divisor] = useWatch({
+  const [orders, capacity, divisor, destinationCountry] = useWatch({
     control,
-    name: ["orders", "capacityLinearFeet", "linearFeetDivisor"],
+    name: ["orders", "capacityLinearFeet", "linearFeetDivisor", "destinationCountry"],
   });
 
   return (
@@ -19,6 +19,7 @@ export const ConsolidationOrdersStep = () => {
       <OrderPicker
         selected={orders}
         onChange={(next) => setValue("orders", next)}
+        consolidationCountry={destinationCountry || undefined}
         capacityLinearFeet={Number(capacity) || 0}
         linearFeetDivisor={Number(divisor) || DEFAULT_LINEAR_FEET_DIVISOR}
         compact

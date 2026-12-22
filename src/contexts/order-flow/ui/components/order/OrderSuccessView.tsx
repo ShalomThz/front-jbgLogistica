@@ -18,6 +18,7 @@ import {
 } from "@contexts/shared/shadcn";
 import {
   AlertTriangle,
+  Boxes,
   CheckCircle2,
   ChevronDown,
   ClipboardCopy,
@@ -33,6 +34,7 @@ import {
   User,
   UserPlus,
 } from "lucide-react";
+import type { ConsolidationLinkStatus } from "@contexts/order-flow/ui/hooks/hq/useOrderConsolidationLink";
 import { useOrder } from "@contexts/sales/infrastructure/hooks/orders/useOrder";
 import { useOrders } from "@contexts/sales/infrastructure/hooks/orders/userOrders";
 import { requoteActionOf } from "@contexts/order-flow/domain/services/orderProgress";
@@ -94,9 +96,12 @@ interface OrderSuccessViewProps {
   onFinish: () => void;
   onCreateBlank?: () => void;
   onCreateSameClient?: () => void;
+  /** Sólo si se eligió un consolidado al capturar la orden (`OrderReferencesCard`). */
+  consolidationLinkStatus?: ConsolidationLinkStatus;
+  onRetryConsolidationLink?: () => void;
 }
 
-export function OrderSuccessView({ shipment: requestedShipment, orderId, totalBilled, onFinish, onCreateBlank, onCreateSameClient }: OrderSuccessViewProps) {
+export function OrderSuccessView({ shipment: requestedShipment, orderId, totalBilled, onFinish, onCreateBlank, onCreateSameClient, consolidationLinkStatus, onRetryConsolidationLink }: OrderSuccessViewProps) {
   const { data: order } = useOrder(orderId ?? undefined);
   // El envío de la orden se actualiza en vivo por el socket: con una
   // paquetería, la guía llega por su webhook después de abrir esta pantalla.
@@ -454,6 +459,61 @@ export function OrderSuccessView({ shipment: requestedShipment, orderId, totalBi
                 orden con "{requoteActionOf(order?.type ?? "HQ")}".
               </p>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Se eligió un consolidado al capturar la orden: acá se ve si ya se
+          agregó, o si hace falta reintentar a mano. La venta ya está hecha
+          de cualquier forma — esto nunca la bloquea. */}
+      {consolidationLinkStatus && consolidationLinkStatus.phase !== "idle" && (
+        <Card
+          className={
+            consolidationLinkStatus.phase === "failed"
+              ? "border-destructive/40"
+              : undefined
+          }
+        >
+          <CardContent className="flex items-center gap-3 pt-6">
+            {consolidationLinkStatus.phase === "linking" && (
+              <>
+                <Loader2 className="size-5 shrink-0 animate-spin text-muted-foreground" />
+                <p className="text-sm font-medium">
+                  Agregando la orden a su consolidado...
+                </p>
+              </>
+            )}
+            {consolidationLinkStatus.phase === "linked" && (
+              <>
+                <Boxes className="size-5 shrink-0 text-green-600" />
+                <p className="text-sm font-medium">
+                  La orden quedó agregada a su consolidado
+                </p>
+              </>
+            )}
+            {consolidationLinkStatus.phase === "failed" && (
+              <>
+                <AlertTriangle className="size-5 shrink-0 text-destructive" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">
+                    No se pudo agregar la orden a su consolidado
+                  </p>
+                  <p className="break-words text-xs text-muted-foreground">
+                    {consolidationLinkStatus.message}
+                  </p>
+                </div>
+                {onRetryConsolidationLink && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={onRetryConsolidationLink}
+                  >
+                    Reintentar
+                  </Button>
+                )}
+              </>
+            )}
           </CardContent>
         </Card>
       )}

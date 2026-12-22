@@ -1,4 +1,5 @@
 import { storeTypes } from "@contexts/iam/domain/schemas/store/Store";
+import { countryCodeSchema } from "@contexts/pricing/domain/schemas/tariff/CountryCode";
 import { z } from "zod";
 import type { StatusTone } from "@contexts/shared/domain/schemas/StatusTone";
 import { aggregateRootSchema } from "@contexts/shared/domain/schemas/AggregateRoot";
@@ -19,6 +20,8 @@ export const consolidationGeolocationSchema = z.object({
 
 export const consolidationLocationSchema = z.object({
   label: z.string().min(1, "El lugar es requerido"),
+  // Código ISO de 2 letras. El de `destination` es "el país del consolidado".
+  country: countryCodeSchema,
   geolocation: consolidationGeolocationSchema.nullable(),
 });
 
@@ -140,6 +143,9 @@ export const consolidatedOrderDetailSchema = z.object({
     })
     .nullable(),
   destination: z.object({ city: z.string(), country: z.string() }).nullable(),
+  // La orden va a un país distinto del destino del consolidado (o su dirección
+  // no tiene un país válido) — la etiqueta "Otro país".
+  hasCountryMismatch: z.boolean(),
   // Paquetería y guía del envío — `null` sin envío o sin guía.
   carrierName: z.string().nullable(),
   trackingNumber: z.string().nullable(),
@@ -289,9 +295,36 @@ export type FindConsolidationsResponse = z.infer<
 >;
 
 /** Métricas del listado, sobre toda la colección (el listado pagina). */
+const stageCountsSchema = z.record(
+  z.enum(consolidationStages),
+  z.number().int().nonnegative(),
+);
+
+/** Totales de los consolidados abiertos (no conciliados) de un país de
+ * destino. `byStage` sí cuenta todas las etapas. */
+export const consolidationCountryMetricsSchema = z.object({
+  country: z.string(),
+  // Abiertos: un país sólo con conciliados viene con 0.
+  consolidations: z.number().int().nonnegative(),
+  byStage: stageCountsSchema,
+  // Órdenes cargadas = cajas (cada orden lleva un paquete).
+  orders: z.number().int().nonnegative(),
+  linearFeet: z.number().nonnegative(),
+  weightKg: z.number().nonnegative(),
+  weightLb: z.number().nonnegative(),
+  volumeFt3: z.number().nonnegative(),
+});
+
+export type ConsolidationCountryMetrics = z.infer<
+  typeof consolidationCountryMetricsSchema
+>;
+
 export const consolidationStatsSchema = z.object({
-  byStage: z.record(z.enum(consolidationStages), z.number().int().nonnegative()),
+  byStage: stageCountsSchema,
+  // De los consolidados abiertos.
   loadedOrders: z.number().int().nonnegative(),
+  // De mayor a menor número de consolidados abiertos; sin los que no tienen país.
+  byCountry: z.array(consolidationCountryMetricsSchema),
 });
 
 export type ConsolidationStats = z.infer<typeof consolidationStatsSchema>;
@@ -307,6 +340,8 @@ export type CreateConsolidationResponse = z.infer<
 export const addOrdersToConsolidationResponseSchema = z.object({
   consolidation: consolidationSchema,
   capacityWarning: z.boolean(),
+  // Órdenes que se agregaron pero van a otro país — sólo aviso.
+  countryWarningOrderIds: z.array(z.string()),
 });
 
 export type AddOrdersToConsolidationResponse = z.infer<

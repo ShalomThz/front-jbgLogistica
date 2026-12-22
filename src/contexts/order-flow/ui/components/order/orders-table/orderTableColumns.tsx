@@ -13,6 +13,7 @@ import { CurrencyAmount } from "./CurrencyAmount";
 import { LabelPrintMenu } from "./LabelPrintMenu";
 import { OrderActionsMenu } from "./OrderActionsMenu";
 import { OrderPaymentControl } from "./OrderPaymentControl";
+import { OrderCollectionControl } from "./OrderCollectionControl";
 
 /** Lo que las celdas necesitan de la página y no sale de la orden. */
 export interface OrderColumnContext {
@@ -30,10 +31,21 @@ export interface OrderColumnContext {
   onDelete: (order: OrderListView) => void;
 }
 
+/** Qué datos de la orden puede ver el usuario según sus permisos. */
+export interface OrderDataAccess {
+  /** Costos internos (`orderPolicies.viewFinancials`). Solo decide qué se pinta. */
+  financials: boolean;
+  /** Estatus de cobranza: interno de HQ, como las notas de cobranza
+   * (`orderPolicies.editHQ`). Aquí sí la API lo quita a quien no lo tiene. */
+  collection: boolean;
+}
+
 export interface OrderColumn {
   id: string;
   /** El nombre en el encabezado y en el menú de columnas. */
   label: string;
+  /** Explicación corta junto al encabezado, cuando el nombre no basta. */
+  hint?: string;
   /**
    * Clases que comparten el `<TableHead>` y el `<TableCell>`. Están juntas a
    * propósito: cuando cada uno llevaba las suyas, un `hidden md:table-cell`
@@ -46,8 +58,8 @@ export interface OrderColumn {
   interactive?: boolean;
   /** No se puede ocultar: sin esto no queda forma de operar la fila. */
   fixed?: boolean;
-  /** Solo se arma con permiso de ver financieros. */
-  requiresFinancials?: boolean;
+  /** El acceso de `OrderDataAccess` que hace falta para armarla. */
+  requires?: keyof OrderDataAccess;
   cell: (order: OrderListView, ctx: OrderColumnContext) => ReactNode;
 }
 
@@ -253,10 +265,21 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     ),
   },
   {
+    // Manual: en qué paso va el cobro. Quien lo ve también lo cambia.
+    id: "collection",
+    label: "Cobranza",
+    hint: "Seguimiento manual del cobro: cuenta enviada, pago enviado, confirmado. No cambia el pago; eso es \"Pago JBG\".",
+    interactive: true,
+    requires: "collection",
+    cell: (order, ctx) => (
+      <OrderCollectionControl order={order} canEdit={ctx.canEditHQ} />
+    ),
+  },
+  {
     id: "totalShipping",
     label: "Total guías",
     className: "text-right",
-    requiresFinancials: true,
+    requires: "financials",
     cell: (order) => (
       <CurrencyAmount
         money={order.financials.totalPrice}
@@ -306,20 +329,18 @@ export const ORDER_COLUMNS: OrderColumn[] = [
  */
 export function allowedOrderColumns(
   columns: OrderColumn[],
-  canViewFinancials: boolean,
+  access: OrderDataAccess,
 ): OrderColumn[] {
-  return columns.filter(
-    (column) => !column.requiresFinancials || canViewFinancials,
-  );
+  return columns.filter((column) => !column.requires || access[column.requires]);
 }
 
 /** Las permitidas que además el usuario no escondió. Las fijas nunca se van. */
 export function visibleOrderColumns(
   columns: OrderColumn[],
-  canViewFinancials: boolean,
+  access: OrderDataAccess,
   isHidden: (columnId: string) => boolean,
 ): OrderColumn[] {
-  return allowedOrderColumns(columns, canViewFinancials).filter(
+  return allowedOrderColumns(columns, access).filter(
     (column) => column.fixed || !isHidden(column.id),
   );
 }

@@ -32,6 +32,8 @@ import {
   Clock,
   CreditCard,
   Filter,
+  HandCoins,
+  Hash,
   MapPin,
   RefreshCw,
   Search,
@@ -39,6 +41,10 @@ import {
   UserRound,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import {
+  COLLECTION_STATUSES,
+  COLLECTION_STATUS_LABELS,
+} from "@contexts/shared/domain/schemas/CollectionStatus";
 import type {
   DatePreset,
   DateSort,
@@ -53,6 +59,9 @@ interface OrderFiltersProps {
   /** El filtro de tienda solo tiene sentido con CAN_LIST_ALL_ORDERS: sin ese
    * permiso la consulta ya viene acotada a la tienda del usuario. */
   showStoreFilter: boolean;
+  /** El estatus de cobranza es interno de HQ (`orderPolicies.editHQ`): sin el
+   * permiso el back rechaza el filtro. */
+  showCollectionFilter: boolean;
   /** El menú de columnas de la tabla, para que los tres controles de la vista
    * queden juntos. Lo arma la página, que es la que tiene ese estado. */
   columnsMenu?: ReactNode;
@@ -147,6 +156,7 @@ function SheetFieldLabel({
 const countSheetFilters = (
   filters: OrderTableFilterState,
   showStoreFilter: boolean,
+  showCollectionFilter: boolean,
 ): number =>
   [
     filters.originCustomerFilter,
@@ -155,6 +165,7 @@ const countSheetFilters = (
     filters.statusFilter,
     showStoreFilter ? filters.storeFilter : "all",
     filters.paymentFilter,
+    showCollectionFilter ? filters.collectionFilter : "all",
     filters.boxFilter,
   ].filter((value) => value !== "all").length +
   (filters.nameSort !== "none" || filters.dateSort !== "desc" ? 1 : 0);
@@ -178,12 +189,17 @@ export const OrderFilters = ({
   limit,
   limitOptions,
   showStoreFilter,
+  showCollectionFilter,
   columnsMenu,
   setFilter,
   onLimitChange,
   onResetAndRefetch,
 }: OrderFiltersProps) => {
-  const sheetCount = countSheetFilters(filters, showStoreFilter);
+  const sheetCount = countSheetFilters(
+    filters,
+    showStoreFilter,
+    showCollectionFilter,
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
@@ -196,6 +212,18 @@ export const OrderFilters = ({
           placeholder="Buscar orden o número de guía..."
           value={filters.searchQuery}
           onChange={(event) => setFilter("searchQuery", event.target.value)}
+          className="pl-9"
+        />
+      </div>
+
+      <div className="relative min-w-[200px]">
+        <Hash className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label="Buscar por número de orden exacto"
+          placeholder="Número de orden exacto..."
+          value={filters.orderNumberQuery}
+          onChange={(event) => setFilter("orderNumberQuery", event.target.value)}
           className="pl-9"
         />
       </div>
@@ -348,6 +376,30 @@ export const OrderFilters = ({
                 </SelectContent>
               </Select>
             </div>
+
+            {showCollectionFilter && (
+              <div className="space-y-1.5">
+                <SheetFieldLabel icon={HandCoins}>Cobranza</SheetFieldLabel>
+                <Select
+                  value={filters.collectionFilter}
+                  onValueChange={(value) => setFilter("collectionFilter", value)}
+                >
+                  <SelectTrigger
+                    className={activeSelectClass(filters.collectionFilter)}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Toda la cobranza</SelectItem>
+                    {COLLECTION_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {COLLECTION_STATUS_LABELS[status]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {showStoreFilter && (
               <div className="space-y-1.5">

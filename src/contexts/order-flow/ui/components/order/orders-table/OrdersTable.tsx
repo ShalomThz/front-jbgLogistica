@@ -8,8 +8,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
+import { Info } from "lucide-react";
 import type { LabelSource } from "@contexts/shipping/ui/labels/labelOptions";
 import { useMemo } from "react";
 import { OrderCard } from "./OrderCard";
@@ -17,6 +21,7 @@ import {
   ORDER_COLUMNS,
   visibleOrderColumns,
   type OrderColumnContext,
+  type OrderDataAccess,
 } from "./orderTableColumns";
 
 /**
@@ -44,7 +49,7 @@ interface OrdersTableProps {
   canEdit: (order: OrderListView) => boolean;
   canEditHQ: boolean;
   canDelete: (order: OrderListView) => boolean;
-  canViewFinancials: boolean;
+  access: OrderDataAccess;
   /** Qué columnas escondió el usuario. El estado vive en la página, junto al
    * menú que lo cambia, que está en la barra de herramientas. */
   isHidden: (columnId: string) => boolean;
@@ -66,7 +71,7 @@ export const OrdersTable = ({
   canEdit,
   canEditHQ,
   canDelete,
-  canViewFinancials,
+  access,
   isHidden,
   downloadingLabel,
   downloadingInvoice,
@@ -80,9 +85,8 @@ export const OrdersTable = ({
   onDelete,
 }: OrdersTableProps) => {
   const visible = useMemo(
-    () =>
-      visibleOrderColumns(ORDER_COLUMNS, canViewFinancials, isHidden),
-    [canViewFinancials, isHidden],
+    () => visibleOrderColumns(ORDER_COLUMNS, access, isHidden),
+    [access, isHidden],
   );
 
   const ctx: OrderColumnContext = {
@@ -117,7 +121,7 @@ export const OrdersTable = ({
               canEdit={canEdit(order)}
               canEditHQ={canEditHQ}
               canDelete={canDelete(order)}
-              canViewFinancials={canViewFinancials}
+              access={access}
               downloadingLabel={downloadingLabel}
               downloadingInvoice={downloadingInvoice}
               sendingInvoiceOrderId={sendingInvoiceOrderId}
@@ -140,7 +144,19 @@ export const OrdersTable = ({
             <TableRow>
               {visible.map((column) => (
                 <TableHead key={column.id} className={column.className}>
-                  {column.label}
+                  {column.hint ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex cursor-help items-center gap-1">
+                          {column.label}
+                          <Info className="size-3.5 text-muted-foreground" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-64">{column.hint}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    column.label
+                  )}
                 </TableHead>
               ))}
             </TableRow>

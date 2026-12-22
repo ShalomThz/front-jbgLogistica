@@ -7,6 +7,8 @@ import { OrderProgressBar } from "../OrderProgressBar";
 import { CurrencyAmount } from "./CurrencyAmount";
 import { OrderActionsMenu } from "./OrderActionsMenu";
 import { OrderPaymentControl } from "./OrderPaymentControl";
+import { OrderCollectionControl } from "./OrderCollectionControl";
+import type { OrderDataAccess } from "./orderTableColumns";
 
 interface OrderCardProps {
   order: OrderListView;
@@ -14,7 +16,8 @@ interface OrderCardProps {
   canEdit: boolean;
   canEditHQ: boolean;
   canDelete: boolean;
-  canViewFinancials: boolean;
+  /** Los mismos permisos de datos que las columnas de la tabla. */
+  access: OrderDataAccess;
   downloadingLabel: string | null;
   downloadingInvoice: string | null;
   sendingInvoiceOrderId: string | null;
@@ -35,7 +38,7 @@ export const OrderCard = ({
   canEdit,
   canEditHQ,
   canDelete,
-  canViewFinancials,
+  access,
   downloadingLabel,
   downloadingInvoice,
   sendingInvoiceOrderId,
@@ -110,7 +113,7 @@ export const OrderCard = ({
       </div>
 
       <div className="flex items-end justify-between gap-2 border-t pt-2 text-sm">
-        {canViewFinancials && (
+        {access.financials && (
           <div>
             <div className="text-xs text-muted-foreground">Total guías</div>
             <CurrencyAmount
@@ -134,7 +137,19 @@ export const OrderCard = ({
         className="flex items-center justify-between gap-2"
         onClick={stopPropagation}
       >
-        <OrderPaymentControl order={order} canEdit={canEdit} />
+        {/* Con etiqueta: dos chips mudos juntos se confundían entre sí. */}
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="space-y-1">
+            <div className="text-[11px] text-muted-foreground">Pago JBG</div>
+            <OrderPaymentControl order={order} canEdit={canEdit} />
+          </div>
+          {access.collection && (
+            <div className="space-y-1">
+              <div className="text-[11px] text-muted-foreground">Cobranza</div>
+              <OrderCollectionControl order={order} canEdit={canEditHQ} />
+            </div>
+          )}
+        </div>
         <OrderActionsMenu
           order={order}
           canEdit={canEdit}

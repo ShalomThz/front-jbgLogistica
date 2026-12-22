@@ -17,6 +17,9 @@ export const useCountries = (request: FindCountriesRequest = {}) => {
 
   return {
     countries,
+    // La respuesta ya es código → nombre: sirve para mostrar un país sin
+    // recorrer la lista.
+    names: data ?? {},
     isLoading,
     error: error?.message ?? null,
   };

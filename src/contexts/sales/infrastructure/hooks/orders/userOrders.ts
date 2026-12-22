@@ -4,6 +4,7 @@ import { orderPolicies } from "@contexts/shared/domain/policies/order.policy";
 import type { Direction, Filter } from "@contexts/shared/domain/services/CreateCriteriaSchema";
 import type { AddPaymentRequest } from "../../../application/order/AddPaymentRequest";
 import type { AddPaymentNoteRequest } from "../../../application/order/AddPaymentNoteRequest";
+import type { ChangeCollectionStatusRequest } from "../../../application/order/ChangeCollectionStatusRequest";
 import type { CreateHQOrderRequest } from "../../../application/order/CreateHQOrderRequest";
 import type { CreatePartnerOrderRequest } from "../../../application/order/CreatePartnerOrderRequest";
 import type { EditOrderRequest } from "../../../application/order/EditOrderRequest";
@@ -18,6 +19,9 @@ interface UseOrdersOptions {
   enabled?: boolean;
   filters?: Filter[];
   search?: string;
+  /** Buscador dedicado por número de orden: igualdad estricta en el back,
+   * independiente de `search` (texto libre). */
+  orderNumber?: string;
   order?: { field: string; direction: Direction };
   /** Skip the automatic own-store filter (CAN_LIST_ALL_ORDERS). Callers that
    * scope by a different permission — e.g. the route builder — inject their
@@ -31,6 +35,7 @@ export const useOrders = ({
   enabled = true,
   filters = [],
   search,
+  orderNumber,
   order,
   disableStoreScope = false,
 }: UseOrdersOptions = {}) => {
@@ -46,12 +51,21 @@ export const useOrders = ({
   const { data, isLoading, error, refetch } = useQuery<FindOrdersResponse>({
     queryKey: [
       ...ORDERS_QUERY_KEY,
-      { page, limit, search, filters: effectiveFilters, order, storeId: user?.store.id },
+      {
+        page,
+        limit,
+        search,
+        orderNumber,
+        filters: effectiveFilters,
+        order,
+        storeId: user?.store.id,
+      },
     ],
     queryFn: () =>
       orderRepository.find({
         filters: effectiveFilters,
         search,
+        orderNumber,
         order,
         limit,
         offset,
@@ -106,6 +120,14 @@ export const useOrders = ({
   const addPaymentNoteMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: AddPaymentNoteRequest }) =>
       orderRepository.addPaymentNote(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+    },
+  });
+
+  const changeCollectionStatusMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: ChangeCollectionStatusRequest }) =>
+      orderRepository.changeCollectionStatus(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
     },
@@ -170,6 +192,9 @@ export const useOrders = ({
       await clearPaymentsMutation.mutateAsync(id),
     addPaymentNote: async (id: string, data: AddPaymentNoteRequest) =>
       await addPaymentNoteMutation.mutateAsync({ id, data }),
+    changeCollectionStatus: async (id: string, data: ChangeCollectionStatusRequest) =>
+      await changeCollectionStatusMutation.mutateAsync({ id, data }),
+    isChangingCollectionStatus: changeCollectionStatusMutation.isPending,
     // La nota comparte el flag: mientras se guarda se bloquean las demás
     // acciones del libro, porque dos escrituras a la vez pisan una a la otra.
     isSavingPayment:

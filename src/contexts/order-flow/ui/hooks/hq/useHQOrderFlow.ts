@@ -142,6 +142,8 @@ export const useHQOrderFlow = ({ initialValues, orderId, storeId }: UseHQOrderFl
     labelRejected: submission.labelRejected,
     clearShipmentError: submission.clearShipmentError,
     fulfilledShipment: submission.fulfilledShipment,
+    consolidationLinkStatus: submission.consolidationLinkStatus,
+    retryConsolidationLink: submission.retryConsolidationLink,
     totalBilled: submission.totalBilled,
     isPartnerOrder: submission.isPartnerOrder,
     partnerPricing: submission.partnerPricing,

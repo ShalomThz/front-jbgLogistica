@@ -6,6 +6,8 @@ import type { ConsolidationStage } from "@contexts/consolidation/domain/schemas/
 export interface ConsolidationFiltersState {
   searchQuery: string;
   stageFilter: "all" | ConsolidationStage;
+  /** Código ISO del país de destino, o "all". */
+  countryFilter: string;
 }
 
 export interface ConsolidationCriteria {
@@ -17,6 +19,7 @@ export interface ConsolidationCriteria {
 const initialState: ConsolidationFiltersState = {
   searchQuery: "",
   stageFilter: "all",
+  countryFilter: "all",
 };
 
 /** Filtros del listado de consolidados (mismo reparto que `useDriverFilters`):
@@ -49,6 +52,13 @@ function toCriteria(
   const filters: Filter[] = [];
   if (state.stageFilter !== "all") {
     filters.push({ field: "stage", filterOperator: "=", value: state.stageFilter });
+  }
+  if (state.countryFilter !== "all") {
+    filters.push({
+      field: "destination.country",
+      filterOperator: "=",
+      value: state.countryFilter,
+    });
   }
 
   return {

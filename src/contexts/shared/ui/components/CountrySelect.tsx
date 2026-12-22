@@ -21,6 +21,8 @@ interface CountrySelectProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** Para ligarlo con su `<Label htmlFor>`: va en el botón que lo abre. */
+  id?: string;
 }
 
 export function CountrySelect({
@@ -29,6 +31,7 @@ export function CountrySelect({
   placeholder = "Seleccionar país",
   disabled = false,
   className,
+  id,
 }: CountrySelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -45,6 +48,7 @@ export function CountrySelect({
     <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           role="combobox"
           aria-expanded={open}

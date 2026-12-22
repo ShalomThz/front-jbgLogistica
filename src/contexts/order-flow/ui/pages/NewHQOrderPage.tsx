@@ -62,6 +62,7 @@ const NewHQOrderPageInner = ({
       orderData: {
         orderNumber: "",
         partnerOrderNumber: "",
+        consolidationId: null,
       },
     };
     navigate("/orders/new/hq", {
@@ -171,6 +172,8 @@ const NewHQOrderPageInner = ({
             onFinish={flow.goToOrders}
             onCreateBlank={handleCreateBlank}
             onCreateSameClient={handleCreateSameClient}
+            consolidationLinkStatus={flow.consolidationLinkStatus}
+            onRetryConsolidationLink={flow.retryConsolidationLink}
           />
         )}
       </FormProvider>

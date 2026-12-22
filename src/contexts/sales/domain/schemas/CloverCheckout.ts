@@ -7,7 +7,12 @@ export const cloverCheckoutSchema = z.object({
   checkoutSessionId: z.string(),
   publicToken: z.string(),
   href: z.string().url(),
+  // Lo que se abona a la orden, sin el cargo por procesamiento.
   amount: moneySchema,
+  // Cargo por pago con tarjeta (3% de `amount`) — el cliente lo paga, pero
+  // no cuenta como abono a la orden. `.default(...)`: checkouts de antes de
+  // este campo no traen la llave.
+  feeAmount: moneySchema.default({ amount: 0, currency: "USD" }),
   status: z.enum(["PENDING", "APPROVED", "DECLINED", "EXPIRED"]),
   cloverPaymentId: z.string().nullable(),
   createdBy: z.string(),
@@ -20,6 +25,7 @@ export type CloverCheckout = z.infer<typeof cloverCheckoutSchema>;
 
 export const publicCloverCheckoutSchema = cloverCheckoutSchema.pick({
   amount: true,
+  feeAmount: true,
   status: true,
   expiresAt: true,
 });

@@ -56,7 +56,9 @@ function fillDetails(result: ReturnType<typeof mount>["result"]) {
   const { setValue } = result.current.form;
   setValue("folio", "MX-02");
   setValue("origin", "LA");
+  setValue("originCountry", "US");
   setValue("destination", "CDMX");
+  setValue("destinationCountry", "MX");
 }
 
 beforeEach(() => {
@@ -70,9 +72,21 @@ beforeEach(() => {
   createConsolidation.mockResolvedValue({
     consolidation: { id: "c-1", folio: "MX-02" },
   });
+  addOrders.mockResolvedValue({ capacityWarning: false, countryWarningOrderIds: [] });
 });
 
 describe("useNewConsolidationFlow", () => {
+  it("?country= preselecciona el país de destino; un valor sin formato se ignora", () => {
+    expect(
+      mount("/consolidations/new?country=GT").result.current.form.getValues("destinationCountry"),
+    ).toBe("GT");
+    expect(
+      mount("/consolidations/new?country=guatemala").result.current.form.getValues(
+        "destinationCountry",
+      ),
+    ).toBe("");
+  });
+
   it("?trailerId= de un tráiler libre lo preselecciona con su capacidad", async () => {
     const { result } = mount("/consolidations/new?trailerId=free");
 

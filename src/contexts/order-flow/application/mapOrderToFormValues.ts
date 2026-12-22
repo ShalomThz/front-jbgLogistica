@@ -81,6 +81,9 @@ const mapBaseFields = (order: OrderListView) => ({
   orderData: {
     orderNumber: order.references.orderNumber ?? "",
     partnerOrderNumber: order.references.partnerOrderNumber ?? "",
+    // La vista de lista no trae el consolidado actual de la orden: al editar
+    // arranca vacío, igual que antes de que existiera este selector.
+    consolidationId: null,
   },
   sender: mapContact(order.origin),
   recipient: mapContact(order.destination),

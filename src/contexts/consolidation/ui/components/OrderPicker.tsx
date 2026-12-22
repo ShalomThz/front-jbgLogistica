@@ -3,9 +3,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge, Button, Checkbox, Input } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
-import { Eraser, Package, Search, Trash2 } from "lucide-react";
+import { Eraser, Hash, Package, Search, Trash2 } from "lucide-react";
 import { orderRepository } from "@contexts/sales/infrastructure/services/orders/orderRepository";
 import { useDebouncedValue } from "@contexts/shared/infrastructure/hooks/useDebouncedValue";
+import { useCountries } from "@contexts/shared/infrastructure/hooks/useCountries";
+import { countryFlag } from "@contexts/shared/domain/countryFlag";
 import { formatCustomerNumber } from "@contexts/shared/domain/formatCustomerNumber";
 import { TruckVisual } from "@contexts/consolidation/ui/components/TruckVisual";
 import { consolidationKeys } from "@contexts/consolidation/infrastructure/hooks/consolidationKeys";
@@ -16,6 +18,42 @@ import {
 
 // ease-out fuerte, mismo valor que usa TruckVisual — entra rápido, sale aún más rápido
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+
+/** Por qué la orden no encaja: a qué país va, contra el del consolidado. */
+const OtherCountryBadge = ({
+  orderCountry,
+  consolidationCountry,
+  names,
+}: {
+  /** Ya normalizado (sin espacios, en mayúsculas). */
+  orderCountry: string;
+  consolidationCountry: string;
+  names: Record<string, string>;
+}) => {
+  const code = orderCountry;
+  const orderName = code ? (names[code] ?? code) : null;
+  const consolidationName = names[consolidationCountry] ?? consolidationCountry;
+  return (
+    <Badge
+      variant="outline"
+      className="shrink-0 gap-1 border-status-attention/40 text-[10px] text-status-attention-fg"
+      title={
+        orderName
+          ? `Esta orden va a ${orderName}; el consolidado va a ${consolidationName}.`
+          : `Esta orden no tiene país de destino; el consolidado va a ${consolidationName}.`
+      }
+    >
+      {orderName ? (
+        <>
+          <span aria-hidden>{countryFlag(code)}</span>
+          {orderName} · otro país
+        </>
+      ) : (
+        "Sin país"
+      )}
+    </Badge>
+  );
+};
 
 export interface SelectedOrder {
   orderId: string;
@@ -36,6 +74,9 @@ interface Props {
   linearFeetDivisor?: number;
   /** Versión compacta del tráiler, para cuando el picker vive en un modal. */
   compact?: boolean;
+  /** País de destino del consolidado: por defecto sólo se ofrecen órdenes
+   * que van a ese país. Sin él no se filtra por país. */
+  consolidationCountry?: string;
 }
 
 /**
@@ -57,17 +98,33 @@ export const OrderPicker = ({
   usedLinearFeet = 0,
   linearFeetDivisor = DEFAULT_LINEAR_FEET_DIVISOR,
   compact = false,
+  consolidationCountry,
 }: Props) => {
   const [search, setSearch] = useState("");
+  // Buscador dedicado por número exacto, aparte de `search` (texto libre) —
+  // mismo par que `OrderFilters` en la tabla de órdenes: "123" aquí nunca
+  // regresa la orden "1234", a diferencia del ranking fuzzy de `search`.
+  const [orderNumber, setOrderNumber] = useState("");
+  const [showOtherCountries, setShowOtherCountries] = useState(false);
+  const { names: countryNames } = useCountries();
+  // Las direcciones guardan el código del `CountrySelect`: basta la igualdad.
+  const countryFilter =
+    consolidationCountry && !showOtherCountries ? consolidationCountry : null;
   const reduceMotion = useReducedMotion();
+  const shortId = (orderId: string) => orderId.slice(0, 8).toUpperCase();
   const debouncedSearch = useDebouncedValue(search.trim());
+  const debouncedOrderNumber = useDebouncedValue(orderNumber.trim());
 
   const {
     data, isLoading, isError, fetchNextPage, hasNextPage,
     isFetchingNextPage, refetch,
   } = useInfiniteQuery({
     // Agregar/quitar órdenes invalida también todas las búsquedas del selector.
-    queryKey: consolidationKeys.availableOrders(debouncedSearch),
+    queryKey: consolidationKeys.availableOrders(
+      debouncedSearch,
+      debouncedOrderNumber,
+      countryFilter,
+    ),
     // Sin los 5 minutos de caché del resto (como `useShipment`): lo que se
     // puede cargar cambia por cosas que no pasan aquí —completar una venta,
     // otro consolidado que toma una orden— y con caché se ofrecían órdenes
@@ -79,8 +136,18 @@ export const OrderPicker = ({
         filters: [
           { field: "consolidationId", filterOperator: "IS_NULL", value: null },
           { field: "status", filterOperator: "=", value: "COMPLETED" },
+          ...(countryFilter
+            ? [
+                {
+                  field: "destination.address.country",
+                  filterOperator: "=" as const,
+                  value: countryFilter,
+                },
+              ]
+            : []),
         ],
         search: debouncedSearch || undefined,
+        orderNumber: debouncedOrderNumber || undefined,
         limit: 50,
         offset: pageParam,
       }),
@@ -122,7 +189,8 @@ export const OrderPicker = ({
       ...selected,
       {
         orderId, linearFeet: suggestedLinearFeet, section: "",
-        displayLabel: order?.references.orderNumber ?? order?.references.partnerOrderNumber ?? orderId.slice(0, 8).toUpperCase(),
+        displayLabel:
+          order?.references.orderNumber ?? order?.references.partnerOrderNumber ?? shortId(orderId),
       },
     ]);
   };
@@ -135,11 +203,11 @@ export const OrderPicker = ({
 
   const labelFor = (orderId: string) => {
     const order = ordersById.get(orderId);
-    if (!order) return selected.find((s) => s.orderId === orderId)?.displayLabel ?? orderId.slice(0, 8).toUpperCase();
+    if (!order) return selected.find((s) => s.orderId === orderId)?.displayLabel ?? shortId(orderId);
     return (
       order.references.orderNumber ??
       order.references.partnerOrderNumber ??
-      orderId.slice(0, 8).toUpperCase()
+      shortId(orderId)
     );
   };
 
@@ -163,16 +231,49 @@ export const OrderPicker = ({
           de cada fila (`truncate` es `nowrap`) y empuja a las seleccionadas
           fuera del contenedor. */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Buscar por cliente, número de cliente, referencia o guía…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8"
-            />
+          <div className="flex flex-col gap-2 @md:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                aria-label="Buscar por cliente o número de cliente"
+                placeholder="Buscar por cliente o número de cliente…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <div className="relative @md:w-56">
+              <Hash className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                aria-label="Buscar por número de orden exacto"
+                placeholder="Número de orden exacto…"
+                value={orderNumber}
+                onChange={(e) => setOrderNumber(e.target.value)}
+                className="pl-8"
+              />
+            </div>
           </div>
+          {consolidationCountry && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>
+                Consolidado con destino{" "}
+                <span aria-hidden>{countryFlag(consolidationCountry)}</span>{" "}
+                <span className="font-medium text-foreground">
+                  {countryNames[consolidationCountry] ?? consolidationCountry}
+                </span>
+              </span>
+              <span aria-hidden>·</span>
+              <label className="flex cursor-pointer items-center gap-2 select-none">
+                <Checkbox
+                  checked={showOtherCountries}
+                  onCheckedChange={(checked) => setShowOtherCountries(checked === true)}
+                />
+                Mostrar órdenes con diferente país destino
+              </label>
+            </div>
+          )}
 
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center py-10 text-sm text-muted-foreground">
@@ -187,7 +288,7 @@ export const OrderPicker = ({
             <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
               <Package className="size-8 opacity-30" />
               <p className="text-sm">
-                {!debouncedSearch
+                {!debouncedSearch && !debouncedOrderNumber
                   ? "No hay órdenes disponibles para consolidar"
                   : "Sin resultados para esa búsqueda"}
               </p>
@@ -196,6 +297,8 @@ export const OrderPicker = ({
             <div className="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border">
               {available.map((o) => {
                 const isSelected = selectedIds.includes(o.id);
+                // La misma regla que `Address.countryCode()` en el back.
+                const orderCountry = o.destination.address.country.trim().toUpperCase();
                 return (
                   <div
                     key={o.id}
@@ -206,15 +309,30 @@ export const OrderPicker = ({
                   >
                     <Checkbox checked={isSelected} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {o.destination.name}
+                      <p className="flex items-center gap-1.5 text-sm font-medium">
+                        {/* El `<span>` recorta el nombre: en un flex, el
+                            `truncate` del `<p>` ya no le aplica al texto. */}
+                        <span className="min-w-0 truncate">
+                          {o.destination.name}
+                        </span>
+                        {consolidationCountry && orderCountry !== consolidationCountry && (
+                          <OtherCountryBadge
+                            orderCountry={orderCountry}
+                            consolidationCountry={consolidationCountry}
+                            names={countryNames}
+                          />
+                        )}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {o.destination.customerNumber != null
-                          ? `#${formatCustomerNumber(o.destination.customerNumber)} · `
-                          : ""}
-                        {o.destination.address.city || "Sin ciudad"} ·{" "}
-                        {o.store.name}
+                        {[
+                          o.destination.customerNumber != null
+                            ? `#${formatCustomerNumber(o.destination.customerNumber)}`
+                            : null,
+                          o.destination.address.city || "Sin ciudad",
+                          o.store.name,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">

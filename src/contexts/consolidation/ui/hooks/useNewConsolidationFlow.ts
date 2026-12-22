@@ -17,6 +17,7 @@ import { parseApiError } from "@contexts/shared/infrastructure/http/errors";
 import { useAuth } from "@contexts/iam/infrastructure/hooks/auth/useAuth";
 import { consolidationPolicies } from "@contexts/shared/domain/policies/consolidation.policy";
 import { departureFromInput } from "@contexts/consolidation/domain/departureDate";
+import { addOrdersWarning } from "@contexts/consolidation/domain/addOrdersWarning";
 import type { TrailerListItem } from "@contexts/consolidation/domain/schemas/trailer/Trailer";
 
 export const NEW_CONSOLIDATION_STEPS = [
@@ -29,6 +30,16 @@ export type NewConsolidationStep = (typeof NEW_CONSOLIDATION_STEPS)[number]["key
 
 /** Id del bloque del tráiler, para llevarlo a la vista si es lo que falta. */
 export const TRAILER_FIELD_ID = "new-consolidation-trailer";
+export const ORIGIN_COUNTRY_FIELD_ID = "new-consolidation-origin-country";
+export const DESTINATION_COUNTRY_FIELD_ID = "new-consolidation-destination-country";
+
+/** Campos del paso "datos" que no son un input y React Hook Form no puede
+ * enfocar; se llevan a la vista a mano, en este orden. */
+const UNFOCUSABLE_FIELDS = [
+  ["originCountry", ORIGIN_COUNTRY_FIELD_ID],
+  ["destinationCountry", DESTINATION_COUNTRY_FIELD_ID],
+  ["trailerId", TRAILER_FIELD_ID],
+] as const;
 
 
 /**
@@ -56,7 +67,14 @@ export const useNewConsolidationFlow = () => {
 
   const form = useForm<NewConsolidationFormValues>({
     resolver: zodResolver(newConsolidationFormSchema),
-    defaultValues: newConsolidationDefaultValues,
+    // `?country=` llega de "Agregar país" en la lista. Sólo se revisa el
+    // formato: un código que no exista lo rechaza el back.
+    defaultValues: {
+      ...newConsolidationDefaultValues,
+      destinationCountry: /^[A-Z]{2}$/.test(searchParams.get("country") ?? "")
+        ? (searchParams.get("country") as string)
+        : "",
+    },
   });
 
   const [step, setStep] = useState<NewConsolidationStep>("datos");
@@ -154,14 +172,20 @@ export const useNewConsolidationFlow = () => {
    * React Hook Form pueda hacer foco. */
   const revealStepError = (current: NewConsolidationStep) => {
     const { errors } = form.formState;
-    if (current === "datos" && errors.trailerId) {
-      const otherFieldFailed = NEW_CONSOLIDATION_STEP_FIELDS.datos.some(
-        (field) => field !== "trailerId" && errors[field],
+    if (current === "datos") {
+      const focusableFailed = NEW_CONSOLIDATION_STEP_FIELDS.datos.some(
+        (field) =>
+          !UNFOCUSABLE_FIELDS.some(([unfocusable]) => unfocusable === field) &&
+          errors[field],
       );
-      // Si falló otro campo, el foco ya lleva a ese.
-      if (!otherFieldFailed) {
+      // Si falló un input, el foco ya lleva a ese. Si no, un solo scroll al
+      // primero de los que no se pueden enfocar.
+      const target = focusableFailed
+        ? undefined
+        : UNFOCUSABLE_FIELDS.find(([field]) => errors[field]);
+      if (target) {
         document
-          .getElementById(TRAILER_FIELD_ID)
+          .getElementById(target[1])
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }
@@ -214,8 +238,16 @@ export const useNewConsolidationFlow = () => {
       try {
         response = await createConsolidation({
           folio: values.folio.trim(),
-          origin: { label: values.origin.trim(), geolocation: null },
-          destination: { label: values.destination.trim(), geolocation: null },
+          origin: {
+            label: values.origin.trim(),
+            country: values.originCountry,
+            geolocation: null,
+          },
+          destination: {
+            label: values.destination.trim(),
+            country: values.destinationCountry,
+            geolocation: null,
+          },
           plannedDepartureAt: departureFromInput(values.plannedDepartureAt),
           trailerId: values.trailerId,
           driverId: values.driverId || null,
@@ -237,16 +269,22 @@ export const useNewConsolidationFlow = () => {
       // él igual (reintentar aquí chocaría con el folio) y se agregan desde
       // ahí.
       try {
+        let warning: string | null = null;
         if (canManageOrders && values.orders.length > 0) {
-          await consolidationRepository.addOrders(consolidation.id, {
+          const added = await consolidationRepository.addOrders(consolidation.id, {
             orders: values.orders.map((o) => ({
               orderId: o.orderId,
               linearFeet: o.linearFeet,
               section: o.section || null,
             })),
           });
+          warning = addOrdersWarning(added);
         }
-        toast.success(`Consolidado ${consolidation.folio} creado`);
+        if (warning) {
+          toast.warning(`Consolidado ${consolidation.folio} creado — ${warning}`);
+        } else {
+          toast.success(`Consolidado ${consolidation.folio} creado`);
+        }
       } catch (error) {
         toast.error(
           `Consolidado ${consolidation.folio} creado, pero no se pudieron agregar las órdenes: ${parseApiError(error)}`,

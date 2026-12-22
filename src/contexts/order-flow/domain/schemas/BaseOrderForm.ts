@@ -61,6 +61,11 @@ export const baseOrderFormSchema = z.object({
   orderData: z.object({
     orderNumber: z.string(),
     partnerOrderNumber: z.string(),
+    // Solo UI: el back prohíbe a propósito mandar un consolidado al crear la
+    // orden (se asigna después, desde Consolidados). Elegirlo aquí dispara,
+    // tras crear la orden, la misma llamada de "agregar a consolidado" que ya
+    // existe — ver useOrderConsolidationLink.
+    consolidationId: z.string().nullable(),
   }),
   sender: contactWithAddressSchema,
   // Skydropx rechaza la guía si el nombre del destinatario pasa de 30

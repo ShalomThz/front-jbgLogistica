@@ -264,6 +264,17 @@ export const PaymentLedgerPanel = ({
                 {p.concept && ` · ${p.concept}`} ·{" "}
                 {new Date(p.date).toLocaleDateString()}
               </div>
+              {p.externalReference?.feeAmount &&
+                p.externalReference.feeAmount.amount > 0 && (
+                  <div className="truncate text-xs text-muted-foreground">
+                    +{" "}
+                    {formatMoney(
+                      p.externalReference.feeAmount.amount,
+                      p.externalReference.feeAmount.currency,
+                    )}{" "}
+                    de comisión Clover (no suma al abono)
+                  </div>
+                )}
             </div>
             {p.externalReference ? (
               <Badge variant="outline" className="shrink-0">
