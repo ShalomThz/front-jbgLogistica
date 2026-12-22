@@ -98,6 +98,8 @@ export const PERMISSIONS = [
   "CAN_DELETE_CONSOLIDATIONS",
   "CAN_MANAGE_CONSOLIDATION_PACKAGES",
   "CAN_ADVANCE_CONSOLIDATION_STAGE",
+  // Agregar/quitar órdenes de un consolidado ya CONCILIADO (corrección).
+  "CAN_EDIT_CONCILIATED_CONSOLIDATION_ORDERS",
   "CAN_VERIFY_CONSOLIDATION_ORDERS",
 
   // Tráilers (catálogo de flota usado por Consolidados)

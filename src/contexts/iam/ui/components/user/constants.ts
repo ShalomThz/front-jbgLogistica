@@ -162,6 +162,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   CAN_DELETE_CONSOLIDATIONS: "Eliminar consolidados",
   CAN_MANAGE_CONSOLIDATION_PACKAGES: "Agregar o quitar órdenes",
   CAN_ADVANCE_CONSOLIDATION_STAGE: "Avanzar etapa",
+  CAN_EDIT_CONCILIATED_CONSOLIDATION_ORDERS: "Agregar o quitar órdenes en conciliados",
   CAN_VERIFY_CONSOLIDATION_ORDERS: "Verificar órdenes",
 
   // Tariffs
@@ -309,6 +310,8 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
     "Agregar órdenes completadas a un consolidado y quitarlas del embarque.",
   CAN_ADVANCE_CONSOLIDATION_STAGE:
     "Avanzar un consolidado a su siguiente etapa (preparación → ... → conciliado).",
+  CAN_EDIT_CONCILIATED_CONSOLIDATION_ORDERS:
+    "Corregir un consolidado ya conciliado: agregarle órdenes o quitarlas (quedan libres para otro consolidado). El cambio queda en el historial.",
   CAN_VERIFY_CONSOLIDATION_ORDERS:
     "Revisar las órdenes del embarque: marcar Revisado / Pendiente / Alerta, elegir el usuario verificador, comentar y guardar la revisión.",
 
@@ -468,6 +471,7 @@ export const PERMISSION_GROUPS: {
         "CAN_DELETE_CONSOLIDATIONS",
         "CAN_MANAGE_CONSOLIDATION_PACKAGES",
         "CAN_ADVANCE_CONSOLIDATION_STAGE",
+        "CAN_EDIT_CONCILIATED_CONSOLIDATION_ORDERS",
         "CAN_VERIFY_CONSOLIDATION_ORDERS",
       ],
     },

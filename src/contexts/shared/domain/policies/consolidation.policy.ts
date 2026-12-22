@@ -10,6 +10,12 @@ export const consolidationPolicies = {
   // histórico ("packages": antes se consolidaban paquetes de bodega).
   manageOrders: hasAll("CAN_MANAGE_CONSOLIDATION_PACKAGES"),
   advanceStage: hasAll("CAN_ADVANCE_CONSOLIDATION_STAGE"),
+  // Corregir las órdenes de un consolidado ya conciliado: excepción sobre
+  // `manageOrders`, por eso pide los dos.
+  editConciliatedOrders: hasAll(
+    "CAN_MANAGE_CONSOLIDATION_PACKAGES",
+    "CAN_EDIT_CONCILIATED_CONSOLIDATION_ORDERS",
+  ),
 
   // Revisión de las órdenes del embarque. `reviewOrders` es guardar la
   // revisión (comentarios): quien edita el consolidado o quien verifica.
