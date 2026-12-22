@@ -241,6 +241,9 @@ export const ConsolidationDetailPage = () => {
   const { user } = useAuth();
   const canEdit = user ? consolidationPolicies.edit(user) : false;
   const canManageOrders = user ? consolidationPolicies.manageOrders(user) : false;
+  const canEditConciliatedOrders = user
+    ? consolidationPolicies.editConciliatedOrders(user)
+    : false;
   // Abrir el detalle de una orden desde el embarque es cosa de órdenes: sin
   // ese permiso la fila y el badge de Rastreo no son clickeables.
   const canViewOrders = user ? orderPolicies.view(user) : false;
@@ -411,6 +414,11 @@ export const ConsolidationDetailPage = () => {
   if (isLoading || !data || !consolidation) return <PageLoader />;
 
   const { totalLinearFeet, capacityPercentUsed, isOverCapacity, isLocked, history } = data;
+  // Sellado = sin cambios de órdenes, salvo la corrección en conciliado con
+  // permiso (el back aplica la misma regla).
+  const isConciliatedCorrection =
+    isLocked && consolidation.stage === "CONCILIADO" && canEditConciliatedOrders;
+  const canChangeOrders = canManageOrders && (!isLocked || isConciliatedCorrection);
   const capacityPct = Math.min(100, Math.round(capacityPercentUsed));
   const maxClientOrders = clients[0]?.orderCount ?? 0;
   const maxDestinationCount = destinations[0]?.[1] ?? 0;
@@ -837,11 +845,13 @@ export const ConsolidationDetailPage = () => {
         <TabsContent value="ordenes" className="mt-4 flex min-h-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              {isLocked
-                ? "La carga está sellada: ya no se pueden agregar ni quitar órdenes."
-                : "Agrega o quita órdenes mientras el consolidado siga en preparación o cargando."}
+              {isConciliatedCorrection
+                ? "Consolidado conciliado: puedes corregir sus órdenes; cada cambio queda en el historial."
+                : isLocked
+                  ? "La carga está sellada: ya no se pueden agregar ni quitar órdenes."
+                  : "Agrega o quita órdenes mientras el consolidado siga en preparación o cargando."}
             </p>
-            {canManageOrders && !isLocked && (
+            {canChangeOrders && (
               <Button
                 size="sm"
                 className="gap-1.5"
@@ -937,7 +947,7 @@ export const ConsolidationDetailPage = () => {
                       <TableHead>Verificación</TableHead>
                       {canVerifyOrders && <TableHead>Usuario verificador</TableHead>}
                       <TableHead>Comentario</TableHead>
-                      {canManageOrders && !isLocked && <TableHead />}
+                      {canChangeOrders && <TableHead />}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1150,7 +1160,7 @@ export const ConsolidationDetailPage = () => {
                               </button>
                             )}
                           </TableCell>
-                          {canManageOrders && !isLocked && (
+                          {canChangeOrders && (
                             <TableCell onClick={(e) => e.stopPropagation()}>
                               <Button
                                 size="icon"
@@ -1370,6 +1380,7 @@ export const ConsolidationDetailPage = () => {
           orderLabel={orderLabel(removingOrder)}
           onConfirm={handleRemoveOrder}
           isRemoving={isRemovingOrder}
+          isConciliated={isConciliatedCorrection}
         />
       )}
 
