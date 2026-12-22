@@ -90,6 +90,11 @@ export const CloverCheckoutPanel = ({
     numericAmount > 0 &&
     Math.round(numericAmount * 100) <= Math.round(outstanding * 100);
   const isActive = checkout?.status === "PENDING";
+  // Mismo cálculo que el back (CreateCloverCheckoutUseCase): 3% redondeado en
+  // centavos. Con `× 1.03` en dólares la vista previa podía diferir un
+  // centavo de lo que Clover cobra de verdad.
+  const amountInCents = Math.round(numericAmount * 100);
+  const previewTotal = (amountInCents + Math.round(amountInCents * 0.03)) / 100;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -137,10 +142,14 @@ export const CloverCheckoutPanel = ({
             <div className="text-lg font-semibold tabular-nums">
               {money(checkout.amount.amount + checkout.feeAmount.amount)}
             </div>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              Abono a la orden {money(checkout.amount.amount)} + cargo por
-              procesamiento (3%) {money(checkout.feeAmount.amount)}
-            </p>
+            {/* Un enlace creado antes de la comisión la trae en 0: ahí no hay
+                desglose que mostrar. */}
+            {checkout.feeAmount.amount > 0 && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Abono a la orden {money(checkout.amount.amount)} + cargo por
+                procesamiento (3%) {money(checkout.feeAmount.amount)}
+              </p>
+            )}
             {!isUSD && exchangeRate && exchangeRate > 0 && (
               <p className="text-xs text-muted-foreground tabular-nums">
                 ≈ ${(checkout.amount.amount / exchangeRate).toFixed(2)} {billedCurrency}{" "}
@@ -195,9 +204,10 @@ export const CloverCheckoutPanel = ({
         <div className="space-y-3">
           {checkout?.status === "APPROVED" && (
             <p className="text-sm text-emerald-700 dark:text-emerald-300">
-              Clover cobró {money(checkout.amount.amount + checkout.feeAmount.amount)}{" "}
-              (abono de {money(checkout.amount.amount)} + cargo por
-              procesamiento). Puedes generar otro enlace por el saldo
+              Clover cobró {money(checkout.amount.amount + checkout.feeAmount.amount)}
+              {checkout.feeAmount.amount > 0 &&
+                ` (abono de ${money(checkout.amount.amount)} + cargo por procesamiento)`}
+              . Puedes generar otro enlace por el saldo
               restante.
             </p>
           )}
@@ -304,7 +314,7 @@ export const CloverCheckoutPanel = ({
                 el cobro en USD.
                 {isValid && (
                   <span className="block mt-0.5">
-                    El cliente pagará {money(numericAmount * 1.03)} (incluye
+                    El cliente pagará {money(previewTotal)} (incluye
                     3% de cargo por procesamiento).
                   </span>
                 )}

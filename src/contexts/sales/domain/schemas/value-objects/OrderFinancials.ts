@@ -20,6 +20,10 @@ export const paymentSchema = z.object({
       provider: z.literal("CLOVER"),
       paymentId: z.string(),
       checkoutSessionId: z.string(),
+      /** Comisión por procesamiento (3%) que pagó el cliente encima del
+       * abono. No suma a lo abonado. Null en pagos anteriores a este campo, de
+       * cuando todavía no se cobraba. */
+      feeAmount: moneySchema.nullable().default(null),
     })
     .nullable()
     .default(null),
