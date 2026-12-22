@@ -57,6 +57,8 @@ import {
   type ConsolidationListItem,
 } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   Box,
   CalendarDays,
   Container,
@@ -272,6 +274,20 @@ export const ConsolidationsPage = () => {
             ))}
           </SelectContent>
         </Select>
+        <Button
+          variant="outline"
+          className="w-full gap-2 sm:w-44"
+          onClick={() =>
+            setFilter("sortDirection", filterState.sortDirection === "DESC" ? "ASC" : "DESC")
+          }
+        >
+          {filterState.sortDirection === "DESC" ? (
+            <ArrowDownWideNarrow className="size-4" />
+          ) : (
+            <ArrowUpNarrowWide className="size-4" />
+          )}
+          {filterState.sortDirection === "DESC" ? "Más recientes" : "Más antiguos"}
+        </Button>
       </div>
 
       <Card className="min-h-0 flex-1">
