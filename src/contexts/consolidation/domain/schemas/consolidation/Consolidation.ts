@@ -300,9 +300,11 @@ const stageCountsSchema = z.record(
   z.number().int().nonnegative(),
 );
 
-/** Totales de los consolidados de un país de destino, de cualquier etapa. */
+/** Totales de los consolidados abiertos (no conciliados) de un país de
+ * destino. `byStage` sí cuenta todas las etapas. */
 export const consolidationCountryMetricsSchema = z.object({
   country: z.string(),
+  // Abiertos: un país sólo con conciliados viene con 0.
   consolidations: z.number().int().nonnegative(),
   byStage: stageCountsSchema,
   // Órdenes cargadas = cajas (cada orden lleva un paquete).
@@ -319,8 +321,9 @@ export type ConsolidationCountryMetrics = z.infer<
 
 export const consolidationStatsSchema = z.object({
   byStage: stageCountsSchema,
+  // De los consolidados abiertos.
   loadedOrders: z.number().int().nonnegative(),
-  // De mayor a menor número de consolidados; sin los que no tienen país.
+  // De mayor a menor número de consolidados abiertos; sin los que no tienen país.
   byCountry: z.array(consolidationCountryMetricsSchema),
 });
 

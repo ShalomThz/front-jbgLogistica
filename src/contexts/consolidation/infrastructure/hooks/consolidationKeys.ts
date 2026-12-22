@@ -17,6 +17,9 @@ export const consolidationKeys = {
   all: ["consolidations"] as const,
   lists: () => [...consolidationKeys.all, "list"] as const,
   list: (args: ListArgs) => [...consolidationKeys.lists(), args] as const,
+  /** El listado que se carga por páginas hasta el final (`useInfiniteConsolidations`). */
+  infinite: (args: Omit<ListArgs, "page">) =>
+    [...consolidationKeys.lists(), "infinite", args] as const,
   /** Métricas del listado. Cuelgan de `all`: toda mutación las invalida. */
   stats: () => [...consolidationKeys.all, "stats"] as const,
   detail: (id: string) => [...consolidationKeys.all, "detail", id] as const,

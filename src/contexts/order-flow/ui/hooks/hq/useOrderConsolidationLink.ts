@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { DimensionsPrimitives } from "@contexts/shared/domain/schemas/Dimensions";
 import {
   calculateLinearFeet,
   DEFAULT_LINEAR_FEET_DIVISOR,
 } from "@contexts/consolidation/domain/calculateLinearFeet";
 import { consolidationRepository } from "@contexts/consolidation/infrastructure/services/consolidationRepository";
+import { consolidationKeys } from "@contexts/consolidation/infrastructure/hooks/consolidationKeys";
 import {
   linkOrderToConsolidationWithRetries,
   type PendingConsolidationLink,
@@ -31,6 +33,7 @@ export type ConsolidationLinkStatus =
  * queda listo); `retry` repite el último intento a mano si falló.
  */
 export function useOrderConsolidationLink() {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<ConsolidationLinkStatus>({
     phase: "idle",
   });
@@ -67,12 +70,15 @@ export function useOrderConsolidationLink() {
       const result = await linkOrderToConsolidationWithRetries(link);
       if (result.status === "linked") {
         clearPendingConsolidationLink(orderId);
+        // Como "Agregar órdenes" en Consolidados: el consolidado, sus
+        // métricas, el listado y el calendario cambiaron.
+        void queryClient.invalidateQueries({ queryKey: consolidationKeys.all });
         setStatus({ phase: "linked" });
       } else {
         setStatus({ phase: "failed", message: result.message });
       }
     },
-    [],
+    [queryClient],
   );
 
   const trigger = useCallback(

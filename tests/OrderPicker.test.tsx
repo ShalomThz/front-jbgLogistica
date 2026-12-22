@@ -50,7 +50,7 @@ describe("OrderPicker", () => {
     find.mockImplementation((request) => Promise.resolve(request.search ? page(["999"]) : page(["1"], 0, true)));
     mount();
     fireEvent.click(await screen.findByText("Cliente 1"));
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "JBG-999" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar por cliente o número de cliente" }), { target: { value: "JBG-999" } });
     expect(await screen.findByText("Cliente 999")).toBeInTheDocument();
     expect(screen.queryByText("Cliente 1")).not.toBeInTheDocument();
     expect(screen.getByText("JBG-1")).toBeInTheDocument();

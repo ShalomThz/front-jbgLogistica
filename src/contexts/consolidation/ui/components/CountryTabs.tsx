@@ -13,8 +13,10 @@ interface Props {
   canCreate: boolean;
 }
 
-/** Una pastilla por país de destino con su conteo, más "Todos". "Agregar
- * país" no guarda nada: lleva a crear el primer consolidado de ese país. */
+/** Una pastilla por país de destino con su conteo de consolidados activos
+ * (sin conciliados), más "Todos". Un país sólo con conciliados sale con 0:
+ * su pestaña sigue filtrando el listado. "Agregar país" no guarda nada: lleva
+ * a crear el primer consolidado de ese país. */
 export const CountryTabs = ({ countries, names, selected, onSelect, canCreate }: Props) => {
   const navigate = useNavigate();
   const total = countries.reduce((sum, c) => sum + c.consolidations, 0);
@@ -60,6 +62,7 @@ const Pill = ({
 }) => (
   <button
     type="button"
+    title={`${count} ${count === 1 ? "consolidado activo" : "consolidados activos"} (sin conciliados)`}
     onClick={onClick}
     aria-pressed={active}
     className={cn(

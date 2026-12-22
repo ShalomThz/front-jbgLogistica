@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   linkOrderToConsolidationWithRetries,
@@ -7,6 +8,7 @@ import {
   clearPendingConsolidationLink,
   listPendingConsolidationLinks,
 } from "@contexts/consolidation/infrastructure/pendingConsolidationLinks";
+import { consolidationKeys } from "@contexts/consolidation/infrastructure/hooks/consolidationKeys";
 
 /**
  * Red de seguridad para el link orden→consolidado que se intenta sólo desde
@@ -15,6 +17,7 @@ import {
  * sigue en localStorage. Montado una vez en /orders, lo retoma al volver.
  */
 export function useFlushPendingConsolidationLinks() {
+  const queryClient = useQueryClient();
   const ranRef = useRef(false);
 
   useEffect(() => {
@@ -29,6 +32,7 @@ export function useFlushPendingConsolidationLinks() {
         const result = await linkOrderToConsolidationWithRetries(link);
         if (result.status === "linked") {
           clearPendingConsolidationLink(link.orderId);
+          void queryClient.invalidateQueries({ queryKey: consolidationKeys.all });
           toast.success("Una orden pendiente se agregó a su consolidado");
         } else if (!result.retryable) {
           // Rechazo de negocio (sellado, ya en otro consolidado...): seguir
@@ -42,5 +46,5 @@ export function useFlushPendingConsolidationLinks() {
         // Transitorio y agotado: se deja en localStorage para el próximo intento.
       }
     })();
-  }, []);
+  }, [queryClient]);
 }

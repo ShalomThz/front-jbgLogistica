@@ -214,6 +214,9 @@ export const ConsolidationsPage = () => {
           onSelect={(country) => setFilter("countryFilter", country)}
           canCreate={canCreate}
         />
+        {/* Las métricas son de los consolidados abiertos: los conciliados
+            ya no se operan (el listado de abajo sí los muestra). */}
+        <p className="text-xs text-muted-foreground">Métricas de los consolidados activos (sin conciliados)</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <StatCard label="Consolidados" value={formatNumber(metrics.consolidations)} icon={Container} />
           <StatCard label="Cajas" value={formatNumber(metrics.orders)} icon={Package} />

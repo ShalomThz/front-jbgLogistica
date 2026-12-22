@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   addDays,
@@ -13,7 +13,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { es } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge, Button, Card, CardContent } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
 import type { Filter } from "@contexts/shared/domain/services/CreateCriteriaSchema";
@@ -24,10 +24,8 @@ import {
 } from "@contexts/consolidation/domain/schemas/consolidation/ConsolidationStages";
 import type { ConsolidationPrimitives } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
 import { departureToInput } from "@contexts/consolidation/domain/departureDate";
-import { useConsolidations } from "@contexts/consolidation/infrastructure/hooks/useConsolidations";
+import { useInfiniteConsolidations } from "@contexts/consolidation/infrastructure/hooks/useInfiniteConsolidations";
 
-const MONTH_LIMIT = 500;
-const UNDATED_LIMIT = 100;
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
 interface Props {
@@ -59,9 +57,9 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
 
   // `plannedDepartureAt` se guarda como string ISO: se compara con `>=`/`<`
   // (BETWEEN convierte a Date y no coincide). Medianoche local de cada borde.
-  const dated = useConsolidations({
-    page: 1,
-    limit: MONTH_LIMIT,
+  // El mes se carga completo, página por página: una salida que no se
+  // pinta es una salida que nadie ve.
+  const dated = useInfiniteConsolidations({
     filters: [
       ...countryFilters,
       {
@@ -78,9 +76,9 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
     order: { field: "plannedDepartureAt", direction: "ASC" },
   });
 
-  const undated = useConsolidations({
-    page: 1,
-    limit: UNDATED_LIMIT,
+  // Los sin fecha van por páginas a mano ("Cargar más"): es una lista, no
+  // una cuadrícula que tenga que estar completa.
+  const undated = useInfiniteConsolidations({
     filters: [
       ...countryFilters,
       { field: "plannedDepartureAt", filterOperator: "IS_NULL", value: null },
@@ -88,6 +86,13 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
     ],
     order: { field: "createdAt", direction: "DESC" },
   });
+
+  // Se detiene al fallar: `hasNextPage` sigue en true tras un error y, sin
+  // este corte, se reintentaría sin fin. Sigue con "Reintentar".
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = dated;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, ConsolidationPrimitives[]>();
@@ -127,12 +132,21 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
         </Button>
       </div>
 
-      {dated.error && <p className="text-sm text-destructive">{dated.error}</p>}
-      {dated.pagination && dated.pagination.total > MONTH_LIMIT && (
-        <p className="flex items-center gap-1.5 text-xs text-status-attention-fg">
-          <TriangleAlert className="size-3.5" />
-          Se muestran {MONTH_LIMIT} de {dated.pagination.total} salidas de este periodo.
-        </p>
+      {dated.error && (
+        <div className="flex items-center gap-2 text-sm text-destructive">
+          <p>
+            {isFetchNextPageError
+              ? "No se pudieron cargar todas las salidas de este periodo."
+              : dated.error}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void (isFetchNextPageError ? fetchNextPage() : dated.refetch())}
+          >
+            Reintentar
+          </Button>
+        </div>
       )}
 
       <Card className="py-0">
@@ -199,14 +213,14 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
       </Card>
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Sin fecha de salida</h3>
-        {undated.pagination && undated.pagination.total > UNDATED_LIMIT && (
-          <p className="flex items-center gap-1.5 text-xs text-status-attention-fg">
-            <TriangleAlert className="size-3.5" />
-            Se muestran {UNDATED_LIMIT} de {undated.pagination.total} consolidados sin fecha.
-          </p>
-        )}
-        {undated.consolidations.length === 0 ? (
+        <h3 className="text-sm font-semibold">
+          Sin fecha de salida
+          {undated.total > 0 && (
+            <span className="ml-1.5 font-normal text-muted-foreground">({undated.total})</span>
+          )}
+        </h3>
+        {undated.error && <p className="text-sm text-destructive">{undated.error}</p>}
+        {undated.isLoading || undated.error ? null : undated.consolidations.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Todos los consolidados abiertos tienen fecha.
           </p>
@@ -230,6 +244,18 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
               </button>
             ))}
           </div>
+        )}
+        {undated.hasNextPage && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void undated.fetchNextPage()}
+            disabled={undated.isFetchingNextPage}
+          >
+            {undated.isFetchingNextPage
+              ? "Cargando..."
+              : `Cargar más (${undated.consolidations.length} de ${undated.total})`}
+          </Button>
         )}
       </div>
     </div>
