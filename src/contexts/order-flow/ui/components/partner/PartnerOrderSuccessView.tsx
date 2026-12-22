@@ -41,8 +41,7 @@ const money = (value: MoneyPrimitives | null | undefined) =>
 
 interface PartnerOrderSuccessViewProps {
   orderId?: string;
-  /** `CAN_VIEW_ORDER_FINANCIALS`: los costos internos (la tarifa). El total
-   * que se le paga a JBG y su factura se ven siempre. */
+  /** `CAN_VIEW_ORDER_FINANCIALS`. El agente no lo tiene y no ve lo de JBG. */
   canViewFinancials: boolean;
   onCreateBlank: () => void;
   onCreateSameClient: () => void;
@@ -156,7 +155,7 @@ export function PartnerOrderSuccessView({
           el envío y lo accionable. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         <div className="space-y-6">
-          {order && (
+          {canViewFinancials && order && (
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -169,15 +168,11 @@ export function PartnerOrderSuccessView({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 pt-0 text-sm">
-                {canViewFinancials && (
-                  <>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tarifa</span>
-                      <span>{money(order.financials.tariff)}</span>
-                    </div>
-                    <Separator />
-                  </>
-                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tarifa</span>
+                  <span>{money(order.financials.tariff)}</span>
+                </div>
+                <Separator />
                 <div className="flex justify-between text-base font-bold">
                   <span>Total</span>
                   <span>{money(order.financials.totalBilled)}</span>
@@ -293,7 +288,7 @@ export function PartnerOrderSuccessView({
                     </Button>
                   </div>
                 )}
-                {canInvoice(order) && (
+                {canViewFinancials && canInvoice(order) && (
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       variant="outline"

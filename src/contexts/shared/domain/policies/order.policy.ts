@@ -32,7 +32,6 @@ export const orderPolicies = {
   changeStore: hasAll("CAN_CHANGE_ORDER_STORE"),
 
   // Detalles de orden
-  // Costos internos: total de guías, desglose y costo del carrier.
   viewFinancials: hasAll("CAN_VIEW_ORDER_FINANCIALS"),
 
   // Reportes

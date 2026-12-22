@@ -376,10 +376,9 @@ export const OrderDetailDialog = ({
             {isCompleted && shipment && (
               <TabsTrigger value="envio" className="flex-none">Envío</TabsTrigger>
             )}
-            {/* Sin permiso de financieros la pestaña se ve igual: el total
-                facturado y el pago son de todos. Lo que esconde —desglose y
-                costo del carrier— lo esconde `OrderFinancialSection` adentro. */}
-            {isCompleted && shipment && (
+            {/* Todo lo de acá es plata de JBG —lo que cobra y lo que le cuesta—,
+                así que va detrás del permiso. */}
+            {isCompleted && shipment && canViewFinancials && (
               <TabsTrigger value="financiero" className="flex-none">
                 Financiero JBG
               </TabsTrigger>
@@ -500,10 +499,10 @@ export const OrderDetailDialog = ({
               </div>
 
               {/* Financiero de JBG: `totalBilled` es lo que JBG cobra por esta
-                  orden —al cliente en una HQ, al socio en una de agente—. Sin
-                  permiso de financieros se ve igual: el total facturado y el
-                  pago no son costos internos. Lo del agente con su cliente es
-                  la caja de abajo. */}
+                  orden —al cliente en una HQ, al socio en una de agente—, así
+                  que va detrás del permiso igual que su pestaña. Lo del agente
+                  con su cliente es la caja de abajo. */}
+              {canViewFinancials && (
               <div
                 role={isCompleted && shipment ? "button" : undefined}
                 tabIndex={isCompleted && shipment ? 0 : undefined}
@@ -579,6 +578,7 @@ export const OrderDetailDialog = ({
                   <DetailRow label="Concepto" value={financials.paymentConcept} />
                 )}
               </div>
+              )}
 
               {/* La caja de enfrente: la otra relación de plata de la orden.
                   Deliberadamente **sin** `canViewFinancials` —el agente no lo
@@ -912,9 +912,8 @@ export const OrderDetailDialog = ({
             </TabsContent>
           )}
 
-          {/* Financiero: la plata de JBG. Misma condición que el disparador; los
-              costos internos los filtra `OrderFinancialSection`. */}
-          {isCompleted && shipment && (
+          {/* Financiero: la plata de JBG. Misma condición que el disparador. */}
+          {isCompleted && shipment && canViewFinancials && (
             <TabsContent value="financiero" className="space-y-3">
               <div className="space-y-0.5">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">

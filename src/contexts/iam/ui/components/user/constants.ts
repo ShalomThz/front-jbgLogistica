@@ -81,7 +81,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   CAN_CHANGE_ORDER_STORE: "Cambiar tienda de la orden",
 
   // Order details
-  CAN_VIEW_ORDER_FINANCIALS: "Ver costos internos de la orden",
+  CAN_VIEW_ORDER_FINANCIALS: "Ver finanzas de la orden",
 
   // Customers
   CAN_LIST_CUSTOMERS: "Listar clientes",
@@ -217,7 +217,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
 
   // Order details
   CAN_VIEW_ORDER_FINANCIALS:
-    "Ver los costos internos de la orden: total de guías, desglose de costos (tarifa, extras, descuento) y costo de la paquetería. El total facturado y el estado del pago siempre son visibles.",
+    "Ver los costos internos de la orden: total de guías, desglose de costos, tarifa y seguro. El total facturado al cliente siempre es visible.",
 
   // Customers
   CAN_LIST_CUSTOMERS: "Ver la lista de clientes de su propia tienda.",
