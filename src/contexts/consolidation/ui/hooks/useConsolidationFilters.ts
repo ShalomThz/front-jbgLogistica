@@ -8,6 +8,8 @@ export interface ConsolidationFiltersState {
   stageFilter: "all" | ConsolidationStage;
   /** Código ISO del país de destino, o "all". */
   countryFilter: string;
+  /** Antigüedad: DESC = más recientes primero, ASC = más antiguos primero. */
+  sortDirection: Direction;
 }
 
 export interface ConsolidationCriteria {
@@ -20,6 +22,7 @@ const initialState: ConsolidationFiltersState = {
   searchQuery: "",
   stageFilter: "all",
   countryFilter: "all",
+  sortDirection: "DESC",
 };
 
 /** Filtros del listado de consolidados (mismo reparto que `useDriverFilters`):
@@ -65,7 +68,6 @@ function toCriteria(
     // El back busca en folio, origen y destino.
     search: debouncedSearch.trim() || undefined,
     filters,
-    // Los más recientes primero.
-    order: { field: "createdAt", direction: "DESC" },
+    order: { field: "createdAt", direction: state.sortDirection },
   };
 }
