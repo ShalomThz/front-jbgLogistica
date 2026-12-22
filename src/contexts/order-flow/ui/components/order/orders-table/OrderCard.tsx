@@ -16,7 +16,7 @@ interface OrderCardProps {
   canEdit: boolean;
   canEditHQ: boolean;
   canDelete: boolean;
-  /** Los mismos grupos que las columnas de la tabla. */
+  /** Los mismos permisos de datos que las columnas de la tabla. */
   access: OrderDataAccess;
   downloadingLabel: string | null;
   downloadingInvoice: string | null;
@@ -64,16 +64,12 @@ export const OrderCard = ({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          {access.shippingData && (
-            <div className="truncate font-medium">
-              {order.shipment?.provider?.providerName ?? "—"}
-            </div>
-          )}
-          {access.creator && (
-            <div className="truncate text-xs text-muted-foreground">
-              {order.createdBy.name} · {order.store.name}
-            </div>
-          )}
+          <div className="truncate font-medium">
+            {order.shipment?.provider?.providerName ?? "—"}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {order.createdBy.name} · {order.store.name}
+          </div>
           <div className="text-xs text-muted-foreground">
             {new Date(order.createdAt).toLocaleDateString("es-MX")}{" "}
             {new Date(order.createdAt).toLocaleTimeString("es-MX", {
@@ -86,39 +82,34 @@ export const OrderCard = ({
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-        {access.customerData && (
-          <>
-            <div className="min-w-0">
-              <div className="text-xs text-muted-foreground">Cliente</div>
-              <div className="truncate">{order.origin.name}</div>
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground">Cliente</div>
+          <div className="truncate">{order.origin.name}</div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground">Destinatario</div>
+          <div className="truncate">{order.destination.name}</div>
+        </div>
+        <div className="col-span-2 min-w-0">
+          <div className="text-xs text-muted-foreground">Destino</div>
+          <div className="truncate">
+            {order.destination.address.city},{" "}
+            {order.destination.address.province}
+          </div>
+        </div>
+        {(order.references.orderNumber ||
+          order.references.partnerOrderNumber) && (
+          <div className="col-span-2 flex gap-4">
+            <div>
+              <div className="text-xs text-muted-foreground">Ref. JBG</div>
+              <div>{order.references.orderNumber ?? "—"}</div>
             </div>
-            <div className="min-w-0">
-              <div className="text-xs text-muted-foreground">Destinatario</div>
-              <div className="truncate">{order.destination.name}</div>
+            <div>
+              <div className="text-xs text-muted-foreground">Ref. Agente</div>
+              <div>{order.references.partnerOrderNumber ?? "—"}</div>
             </div>
-            <div className="col-span-2 min-w-0">
-              <div className="text-xs text-muted-foreground">Destino</div>
-              <div className="truncate">
-                {order.destination.address.city},{" "}
-                {order.destination.address.province}
-              </div>
-            </div>
-          </>
+          </div>
         )}
-        {access.references &&
-          (order.references.orderNumber ||
-            order.references.partnerOrderNumber) && (
-            <div className="col-span-2 flex gap-4">
-              <div>
-                <div className="text-xs text-muted-foreground">Ref. JBG</div>
-                <div>{order.references.orderNumber ?? "—"}</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Ref. Agente</div>
-                <div>{order.references.partnerOrderNumber ?? "—"}</div>
-              </div>
-            </div>
-          )}
       </div>
 
       <div className="flex items-end justify-between gap-2 border-t pt-2 text-sm">

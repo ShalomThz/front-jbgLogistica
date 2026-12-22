@@ -244,12 +244,6 @@ export const ConsolidationDetailPage = () => {
   // Abrir el detalle de una orden desde el embarque es cosa de órdenes: sin
   // ese permiso la fila y el badge de Rastreo no son clickeables.
   const canViewOrders = user ? orderPolicies.view(user) : false;
-  // Los mismos grupos de datos que la tabla de órdenes: solo deciden qué
-  // columnas se pintan, la API manda todo.
-  const canViewReferences = user ? orderPolicies.viewReferences(user) : false;
-  const canViewCreator = user ? orderPolicies.viewCreator(user) : false;
-  const canViewShipping = user ? orderPolicies.viewShippingData(user) : false;
-  const canViewCustomer = user ? orderPolicies.viewCustomerData(user) : false;
   const canAdvanceStage = user ? consolidationPolicies.advanceStage(user) : false;
   // Revisión de órdenes, mismas reglas que el back: `canReviewOrders` comenta
   // y ve "Guardar revisión" (edita o verifica); `canVerifyOrders` además
@@ -933,10 +927,10 @@ export const ConsolidationDetailPage = () => {
                   <TableHeader className="sticky top-0 z-10 bg-background">
                     <TableRow>
                       <TableHead>Rastreo</TableHead>
-                      {canViewReferences && <TableHead>Orden</TableHead>}
-                      {canViewCreator && <TableHead>Agencia</TableHead>}
-                      {canViewShipping && <TableHead>Paquetería</TableHead>}
-                      {canViewCustomer && <TableHead>Cliente / Destino</TableHead>}
+                      <TableHead>Orden</TableHead>
+                      <TableHead>Agencia</TableHead>
+                      <TableHead>Paquetería</TableHead>
+                      <TableHead>Cliente / Destino</TableHead>
                       <TableHead>Peso</TableHead>
                       <TableHead>Pies lineales</TableHead>
                       <TableHead>Sección</TableHead>
@@ -993,8 +987,8 @@ export const ConsolidationDetailPage = () => {
                                 )}
                               </Badge>
                             </button>
-                            {/* En la primera columna, que siempre se ve: el aviso
-                              no depende del permiso de ver al cliente. */}
+                            {/* Junto al rastreo: el aviso de país se lee sin
+                              buscarlo en la columna de destino. */}
                             {o.hasCountryMismatch && (
                               <Badge
                                 variant="outline"
@@ -1004,7 +998,6 @@ export const ConsolidationDetailPage = () => {
                               </Badge>
                             )}
                           </TableCell>
-                          {canViewReferences && (
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
                               <Badge variant="outline" className="w-fit font-mono text-sm font-semibold">
@@ -1017,8 +1010,6 @@ export const ConsolidationDetailPage = () => {
                               )}
                             </div>
                           </TableCell>
-                          )}
-                          {canViewCreator && (
                           <TableCell>
                             {o.store ? (
                               <>
@@ -1031,8 +1022,6 @@ export const ConsolidationDetailPage = () => {
                               "—"
                             )}
                           </TableCell>
-                          )}
-                          {canViewShipping && (
                           <TableCell>
                             <div className="flex items-center gap-2.5">
                               <CarrierLogo
@@ -1047,15 +1036,12 @@ export const ConsolidationDetailPage = () => {
                               </div>
                             </div>
                           </TableCell>
-                          )}
-                          {canViewCustomer && (
                           <TableCell>
                             <p className="font-medium">{o.client?.name ?? "—"}</p>
                             <p className="text-xs text-muted-foreground">
                               {o.destination ? `${o.destination.city}, ${o.destination.country}` : "—"}
                             </p>
                           </TableCell>
-                          )}
                           <TableCell className="text-xs text-muted-foreground">
                             {o.totalWeightKg.toFixed(1)} kg
                           </TableCell>

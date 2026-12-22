@@ -17,9 +17,6 @@ export const PERMISSION_DEPS: Partial<Record<Permission, Permission[]>> = {
 
   // Order details
   CAN_VIEW_ORDER_FINANCIALS: ["CAN_LIST_ORDERS"],
-  // Los grupos de datos (CAN_VIEW_ORDER_CUSTOMER_DATA y compañía) no dependen
-  // de listar órdenes: también los usa quien arma consolidados sin ver la
-  // lista de órdenes.
 
   // Customers
   CAN_VIEW_CUSTOMERS: ["CAN_LIST_CUSTOMERS"],

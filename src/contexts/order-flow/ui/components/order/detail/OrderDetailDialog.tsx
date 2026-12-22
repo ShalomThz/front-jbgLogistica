@@ -212,11 +212,6 @@ export const OrderDetailDialog = ({
   const canEditPartner = user ? orderPolicies.editPartner(user) : false;
   const canEditHQ = user ? orderPolicies.editHQ(user) : false;
   const canViewFinancials = user ? orderPolicies.viewFinancials(user) : false;
-  // Grupos de datos: solo deciden qué se pinta, la API manda todo.
-  const canViewCustomer = user ? orderPolicies.viewCustomerData(user) : false;
-  const canViewShipping = user ? orderPolicies.viewShippingData(user) : false;
-  const canViewCreator = user ? orderPolicies.viewCreator(user) : false;
-  const canViewReferences = user ? orderPolicies.viewReferences(user) : false;
   const userCanEdit = order.type === "PARTNER" ? (canEditPartner || canEditHQ) : canEditHQ;
   const userCanCancelShipment = user ? shippingPolicies.cancel(user) : false;
   // Solo en una orden cancelada, igual que en el menú de la tabla.
@@ -291,7 +286,7 @@ export const OrderDetailDialog = ({
         {/* Header box - static */}
         <div className="shrink-0 border-b px-4 pt-8 pb-2 sm:px-6">
         <DialogHeader className="flex-row items-start gap-3 space-y-0">
-          {canViewShipping && shipment?.provider && (
+          {shipment?.provider && (
             <CarrierLogo
               name={shipment.provider.providerName}
               className="size-10 shrink-0 rounded object-contain mt-0.5"
@@ -300,7 +295,7 @@ export const OrderDetailDialog = ({
           <div className="min-w-0 flex-1">
           <DialogTitle className="break-words">
             Orden{" "}
-            {canViewReferences && referenceLabel ? (
+            {referenceLabel ? (
               referenceLabel
             ) : (
               // Sin número de referencia queda el uuid, y con el peso del título
@@ -313,12 +308,8 @@ export const OrderDetailDialog = ({
           </DialogTitle>
           <DialogDescription className="text-sm flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              {canViewCreator && (
-                <>
-                  Tienda <span className="font-semibold text-foreground">{order.store.name}</span>
-                  {" · "}
-                </>
-              )}
+              Tienda <span className="font-semibold text-foreground">{order.store.name}</span>
+              {" · "}
               {new Date(order.createdAt).toLocaleString("es-MX", {
                 day: "2-digit",
                 month: "short",
@@ -379,14 +370,10 @@ export const OrderDetailDialog = ({
           >
             <TabsTrigger value="resumen" className="flex-none">Resumen</TabsTrigger>
             <TabsTrigger value="historial" className="flex-none">Historial</TabsTrigger>
-            {canViewCustomer && (
-              <TabsTrigger value="clientes" className="flex-none">Clientes</TabsTrigger>
-            )}
-            {canViewCustomer && (
-              <TabsTrigger value="ruta" className="flex-none">Ruta</TabsTrigger>
-            )}
+            <TabsTrigger value="clientes" className="flex-none">Clientes</TabsTrigger>
+            <TabsTrigger value="ruta" className="flex-none">Ruta</TabsTrigger>
             <TabsTrigger value="paquete" className="flex-none">Paquete</TabsTrigger>
-            {isCompleted && shipment && canViewShipping && (
+            {isCompleted && shipment && (
               <TabsTrigger value="envio" className="flex-none">Envío</TabsTrigger>
             )}
             {/* Sin permiso de financieros la pestaña se ve igual: el total
@@ -448,24 +435,17 @@ export const OrderDetailDialog = ({
           <TabsContent value="resumen" className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Ruta */}
-              {/* Sin datos del cliente se queda la recolección, pero no lleva a
-                  la pestaña Ruta, que no existe para ese usuario. */}
               <div
-                role={canViewCustomer ? "button" : undefined}
-                tabIndex={canViewCustomer ? 0 : undefined}
-                onClick={() => {
-                  if (canViewCustomer) setActiveTab("ruta");
-                }}
+                role="button"
+                tabIndex={0}
+                onClick={() => setActiveTab("ruta")}
                 onKeyDown={(e) => {
-                  if ((e.key === "Enter" || e.key === " ") && canViewCustomer) {
+                  if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     setActiveTab("ruta");
                   }
                 }}
-                className={cn(
-                  "rounded-md border bg-muted/30 p-3 space-y-1",
-                  canViewCustomer && "cursor-pointer transition-colors hover:bg-muted/60",
-                )}
+                className="rounded-md border bg-muted/30 p-3 space-y-1 cursor-pointer transition-colors hover:bg-muted/60"
               >
                 {/* Neutra a propósito: el color no decía nada acá —era solo
                     "es otra card"— y gastaba el azul de la marca. La identidad
@@ -474,12 +454,8 @@ export const OrderDetailDialog = ({
                   <Route className="size-4 text-muted-foreground" />
                   Ruta
                 </h4>
-                {canViewCustomer && (
-                  <>
-                    <DetailRow label="Remitente" value={`${origin.name} — ${origin.address.city}, ${origin.address.province}`} />
-                    <DetailRow label="Destinatario" value={`${destination.name} — ${destination.address.city}, ${destination.address.province}`} />
-                  </>
-                )}
+                <DetailRow label="Remitente" value={`${origin.name} — ${origin.address.city}, ${origin.address.province}`} />
+                <DetailRow label="Destinatario" value={`${destination.name} — ${destination.address.city}, ${destination.address.province}`} />
                 <DetailRow
                   label="Recolección"
                   value={
@@ -670,33 +646,28 @@ export const OrderDetailDialog = ({
                 );
               })()}
 
-              {/* Referencias. Lleva a Envío, que necesita su propio permiso. */}
-              {canViewReferences && (() => {
-                const toShipment = isCompleted && !!shipment && canViewShipping;
-                return (
-                  <div
-                    role={toShipment ? "button" : undefined}
-                    tabIndex={toShipment ? 0 : undefined}
-                    onClick={() => {
-                      if (toShipment) setActiveTab("envio");
-                    }}
-                    onKeyDown={(e) => {
-                      if ((e.key === "Enter" || e.key === " ") && toShipment) {
-                        e.preventDefault();
-                        setActiveTab("envio");
-                      }
-                    }}
-                    className={cn(
-                      "rounded-md border p-3 space-y-1",
-                      toShipment && "cursor-pointer transition-colors hover:bg-muted/50",
-                    )}
-                  >
-                    <h4 className="text-sm font-semibold mb-2">Referencias</h4>
-                    <DetailRow label="N° Factura JBG" value={references.orderNumber ?? "—"} />
-                    <DetailRow label="N° Factura Agente" value={references.partnerOrderNumber ?? "—"} />
-                  </div>
-                );
-              })()}
+              {/* Referencias */}
+              <div
+                role={isCompleted && shipment ? "button" : undefined}
+                tabIndex={isCompleted && shipment ? 0 : undefined}
+                onClick={() => {
+                  if (isCompleted && shipment) setActiveTab("envio");
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === "Enter" || e.key === " ") && isCompleted && shipment) {
+                    e.preventDefault();
+                    setActiveTab("envio");
+                  }
+                }}
+                className={cn(
+                  "rounded-md border p-3 space-y-1",
+                  isCompleted && shipment && "cursor-pointer transition-colors hover:bg-muted/50",
+                )}
+              >
+                <h4 className="text-sm font-semibold mb-2">Referencias</h4>
+                <DetailRow label="N° Factura JBG" value={references.orderNumber ?? "—"} />
+                <DetailRow label="N° Factura Agente" value={references.partnerOrderNumber ?? "—"} />
+              </div>
 
               {/* Firma */}
               {order.customerSignature && (
@@ -716,7 +687,7 @@ export const OrderDetailDialog = ({
             </div>
 
             {/* Guía rápida */}
-            {canViewShipping && shipment?.label && (
+            {shipment?.label && (
               <div className="rounded-md border p-3 space-y-1">
                 <h4 className="text-sm font-semibold mb-2">Guía</h4>
                 <DetailRow label="N° Guía" value={shipment.label.trackingNumber ?? "—"} />
@@ -739,8 +710,8 @@ export const OrderDetailDialog = ({
               <PartnerSaleSection
                 orderId={order.id}
                 partnerSale={order.financials.partnerSale}
-                storeName={canViewCreator ? order.store.name : undefined}
-                clientName={canViewCustomer ? origin.name : undefined}
+                storeName={order.store.name}
+                clientName={origin.name}
                 canEdit={userCanEdit && acceptsPayments(order)}
               />
             ) : (
@@ -754,7 +725,6 @@ export const OrderDetailDialog = ({
           </TabsContent>
 
           {/* Clientes */}
-          {canViewCustomer && (
           <TabsContent value="clientes" className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <Users className="size-4 text-muted-foreground" />
@@ -806,10 +776,8 @@ export const OrderDetailDialog = ({
               </div>
             </div>
           </TabsContent>
-          )}
 
           {/* Ruta enviada a la paquetería */}
-          {canViewCustomer && (
           <TabsContent value="ruta">
             <div className="space-y-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -875,7 +843,6 @@ export const OrderDetailDialog = ({
               </div>
             </div>
           </TabsContent>
-          )}
 
           {/* Paquete */}
           <TabsContent value="paquete">
@@ -939,7 +906,7 @@ export const OrderDetailDialog = ({
           </TabsContent>
 
           {/* Envío */}
-          {isCompleted && shipment && canViewShipping && (
+          {isCompleted && shipment && (
             <TabsContent value="envio">
               <OrderShipmentSection shipment={shipment} />
             </TabsContent>

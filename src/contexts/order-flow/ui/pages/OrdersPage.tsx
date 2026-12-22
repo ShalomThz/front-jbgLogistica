@@ -150,10 +150,6 @@ export const OrdersPage = () => {
   const access = useMemo<OrderDataAccess>(
     () => ({
       financials: user ? orderPolicies.viewFinancials(user) : false,
-      customerData: user ? orderPolicies.viewCustomerData(user) : false,
-      shippingData: user ? orderPolicies.viewShippingData(user) : false,
-      creator: user ? orderPolicies.viewCreator(user) : false,
-      references: user ? orderPolicies.viewReferences(user) : false,
       collection: user ? orderPolicies.editHQ(user) : false,
     }),
     [user],

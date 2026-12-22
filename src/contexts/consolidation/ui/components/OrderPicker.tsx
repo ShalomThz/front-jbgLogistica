@@ -11,8 +11,6 @@ import { countryFlag } from "@contexts/shared/domain/countryFlag";
 import { formatCustomerNumber } from "@contexts/shared/domain/formatCustomerNumber";
 import { TruckVisual } from "@contexts/consolidation/ui/components/TruckVisual";
 import { consolidationKeys } from "@contexts/consolidation/infrastructure/hooks/consolidationKeys";
-import { useAuth } from "@contexts/iam/infrastructure/hooks/auth/useAuth";
-import { orderPolicies } from "@contexts/shared/domain/policies/order.policy";
 import {
   calculateLinearFeet,
   DEFAULT_LINEAR_FEET_DIVISOR,
@@ -113,12 +111,6 @@ export const OrderPicker = ({
   const countryFilter =
     consolidationCountry && !showOtherCountries ? consolidationCountry : null;
   const reduceMotion = useReducedMotion();
-  // Grupos de datos de la orden: solo deciden qué se pinta. Sin referencias la
-  // orden se nombra por el inicio de su id.
-  const { user } = useAuth();
-  const canViewCustomer = user ? orderPolicies.viewCustomerData(user) : false;
-  const canViewCreator = user ? orderPolicies.viewCreator(user) : false;
-  const canViewReferences = user ? orderPolicies.viewReferences(user) : false;
   const shortId = (orderId: string) => orderId.slice(0, 8).toUpperCase();
   const debouncedSearch = useDebouncedValue(search.trim());
   const debouncedOrderNumber = useDebouncedValue(orderNumber.trim());
@@ -197,9 +189,8 @@ export const OrderPicker = ({
       ...selected,
       {
         orderId, linearFeet: suggestedLinearFeet, section: "",
-        displayLabel: canViewReferences
-          ? order?.references.orderNumber ?? order?.references.partnerOrderNumber ?? shortId(orderId)
-          : shortId(orderId),
+        displayLabel:
+          order?.references.orderNumber ?? order?.references.partnerOrderNumber ?? shortId(orderId),
       },
     ]);
   };
@@ -213,7 +204,6 @@ export const OrderPicker = ({
   const labelFor = (orderId: string) => {
     const order = ordersById.get(orderId);
     if (!order) return selected.find((s) => s.orderId === orderId)?.displayLabel ?? shortId(orderId);
-    if (!canViewReferences) return shortId(orderId);
     return (
       order.references.orderNumber ??
       order.references.partnerOrderNumber ??
@@ -323,11 +313,7 @@ export const OrderPicker = ({
                         {/* El `<span>` recorta el nombre: en un flex, el
                             `truncate` del `<p>` ya no le aplica al texto. */}
                         <span className="min-w-0 truncate">
-                          {canViewCustomer
-                            ? o.destination.name
-                            : canViewReferences
-                              ? "Orden"
-                              : `Orden ${shortId(o.id)}`}
+                          {o.destination.name}
                         </span>
                         {consolidationCountry && orderCountry !== consolidationCountry && (
                           <OtherCountryBadge
@@ -339,19 +325,16 @@ export const OrderPicker = ({
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {[
-                          canViewCustomer && o.destination.customerNumber != null
+                          o.destination.customerNumber != null
                             ? `#${formatCustomerNumber(o.destination.customerNumber)}`
                             : null,
-                          canViewCustomer
-                            ? o.destination.address.city || "Sin ciudad"
-                            : null,
-                          canViewCreator ? o.store.name : null,
+                          o.destination.address.city || "Sin ciudad",
+                          o.store.name,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
                     </div>
-                    {canViewReferences && (
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <span className="flex items-center gap-1.5">
                         <span className="text-[10px] text-muted-foreground">
@@ -376,7 +359,6 @@ export const OrderPicker = ({
                         </Badge>
                       </span>
                     </div>
-                    )}
                   </div>
                 );
               })}

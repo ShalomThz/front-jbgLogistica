@@ -8,21 +8,6 @@ const { find } = vi.hoisted(() => ({ find: vi.fn() }));
 vi.mock("@contexts/sales/infrastructure/services/orders/orderRepository", () => ({ orderRepository: { find } }));
 vi.mock("@contexts/consolidation/ui/components/TruckVisual", () => ({ TruckVisual: () => null }));
 vi.mock("@contexts/shared/infrastructure/hooks/useDebouncedValue", () => ({ useDebouncedValue: (value: string) => value }));
-// Con los grupos de datos de la orden, sin estos permisos el picker no pinta
-// cliente ni referencias.
-vi.mock("@contexts/iam/infrastructure/hooks/auth/useAuth", () => ({
-  useAuth: () => ({
-    user: {
-      role: {
-        permissions: [
-          "CAN_VIEW_ORDER_CUSTOMER_DATA",
-          "CAN_VIEW_ORDER_CREATOR",
-          "CAN_VIEW_ORDER_REFERENCES",
-        ],
-      },
-    },
-  }),
-}));
 
 function order(id: string, country = "MX") {
   return {

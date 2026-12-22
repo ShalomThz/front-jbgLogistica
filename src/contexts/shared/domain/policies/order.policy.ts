@@ -34,11 +34,6 @@ export const orderPolicies = {
   // Detalles de orden
   // Costos internos: total de guías, desglose y costo del carrier.
   viewFinancials: hasAll("CAN_VIEW_ORDER_FINANCIALS"),
-  // Grupos de datos. Solo deciden qué muestra el front; la API manda todo.
-  viewCustomerData: hasAll("CAN_VIEW_ORDER_CUSTOMER_DATA"),
-  viewShippingData: hasAll("CAN_VIEW_ORDER_SHIPPING_DATA"),
-  viewCreator: hasAll("CAN_VIEW_ORDER_CREATOR"),
-  viewReferences: hasAll("CAN_VIEW_ORDER_REFERENCES"),
 
   // Reportes
   viewReports: hasAll("CAN_VIEW_ORDER_REPORTS"),
