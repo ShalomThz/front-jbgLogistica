@@ -482,7 +482,8 @@ export const OrderFilters = ({
         </SheetContent>
       </Sheet>
 
-      {columnsMenu}
+      {/* En el celular la lista son tarjetas, que no tienen columnas. */}
+      {columnsMenu && <div className="hidden md:block">{columnsMenu}</div>}
     </div>
   );
 };

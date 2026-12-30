@@ -1,11 +1,14 @@
 import type { OrderListView } from "@contexts/sales/domain/schemas/order/OrderListViewSchemas";
 import { orderProgress } from "@contexts/order-flow/domain/services/orderProgress";
 import { TONE_ROW } from "@contexts/shared/domain/schemas/StatusTone";
+import { Button } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
-import type { LabelSource } from "@contexts/shipping/ui/labels/labelOptions";
+import { CarrierLogo } from "@contexts/shared/ui/components/CarrierLogo";
+import { labelCreationOf } from "@contexts/shipping/domain/schemas/shipment/ShipmentStatuses";
+import { MapPin, MoreHorizontal } from "lucide-react";
 import { OrderProgressBar } from "../OrderProgressBar";
+import { orderReferenceLabel } from "../orderActions";
 import { CurrencyAmount } from "./CurrencyAmount";
-import { OrderActionsMenu } from "./OrderActionsMenu";
 import { OrderPaymentControl } from "./OrderPaymentControl";
 import { OrderCollectionControl } from "./OrderCollectionControl";
 import type { OrderDataAccess } from "./orderTableColumns";
@@ -15,41 +18,35 @@ interface OrderCardProps {
   isHighlighted?: boolean;
   canEdit: boolean;
   canEditHQ: boolean;
-  canDelete: boolean;
   /** Los mismos permisos de datos que las columnas de la tabla. */
   access: OrderDataAccess;
-  downloadingLabel: string | null;
-  downloadingInvoice: string | null;
-  sendingInvoiceOrderId: string | null;
   onOpenDetail: (order: OrderListView) => void;
-  onPrintLabel: (order: OrderListView, source: LabelSource) => void;
-  onPrintInvoice: (order: OrderListView) => void;
-  onSendInvoiceEmail: (order: OrderListView) => void;
-  onEdit: (order: OrderListView) => void;
-  onCompleteSale: (order: OrderListView) => void;
-  onDelete: (order: OrderListView) => void;
+  /** Abre la hoja de acciones, que es una sola para toda la lista. */
+  onOpenActions: (order: OrderListView) => void;
 }
 
 const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
+
+/** El número de guía, o por qué todavía no hay. */
+const guideLine = (order: OrderListView): string => {
+  const shipment = order.shipment;
+  if (shipment?.label?.trackingNumber) return `Guía ${shipment.label.trackingNumber}`;
+  if (shipment && labelCreationOf(shipment) === "pending") return "Guía en creación…";
+  return "No. de guía no disponible";
+};
 
 export const OrderCard = ({
   order,
   isHighlighted,
   canEdit,
   canEditHQ,
-  canDelete,
   access,
-  downloadingLabel,
-  downloadingInvoice,
-  sendingInvoiceOrderId,
   onOpenDetail,
-  onPrintLabel,
-  onPrintInvoice,
-  onSendInvoiceEmail,
-  onEdit,
-  onCompleteSale,
-  onDelete,
+  onOpenActions,
 }: OrderCardProps) => {
+  const trackingUrl = order.shipment?.label?.trackingUrl;
+  const createdAt = new Date(order.createdAt);
+
   return (
     <div
       className={cn(
@@ -63,53 +60,53 @@ export const OrderCard = ({
       onClick={() => onOpenDetail(order)}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate font-medium">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <CarrierLogo
+            name={order.shipment?.provider?.providerName}
+            className="size-10 shrink-0 rounded object-contain"
+          />
+          <div className="min-w-0 truncate font-medium">
             {order.shipment?.provider?.providerName ?? "—"}
-          </div>
-          <div className="truncate text-xs text-muted-foreground">
-            {order.createdBy.name} · {order.store.name}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {new Date(order.createdAt).toLocaleDateString("es-MX")}{" "}
-            {new Date(order.createdAt).toLocaleTimeString("es-MX", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
           </div>
         </div>
         <OrderProgressBar order={order} className="shrink-0 items-end" />
       </div>
 
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-        <div className="min-w-0">
-          <div className="text-xs text-muted-foreground">Cliente</div>
-          <div className="truncate">{order.origin.name}</div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs text-muted-foreground">Destinatario</div>
-          <div className="truncate">{order.destination.name}</div>
-        </div>
-        <div className="col-span-2 min-w-0">
-          <div className="text-xs text-muted-foreground">Destino</div>
-          <div className="truncate">
-            {order.destination.address.city},{" "}
-            {order.destination.address.province}
-          </div>
-        </div>
-        {(order.references.orderNumber ||
-          order.references.partnerOrderNumber) && (
-          <div className="col-span-2 flex gap-4">
-            <div>
-              <div className="text-xs text-muted-foreground">Ref. JBG</div>
-              <div>{order.references.orderNumber ?? "—"}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Ref. Agente</div>
-              <div>{order.references.partnerOrderNumber ?? "—"}</div>
-            </div>
-          </div>
+      {/* A todo el ancho: una guía de 22 dígitos no cabe junto a la barra. */}
+      <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+        <span className="break-all">{guideLine(order)}</span>
+        {trackingUrl && (
+          <a
+            href={trackingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1 font-medium text-primary hover:underline"
+            onClick={stopPropagation}
+          >
+            <MapPin className="size-3.5" />
+            Ver rastreo
+          </a>
         )}
+      </div>
+
+      <div className="space-y-1 text-sm">
+        <div className="break-words">
+          {order.origin.name} → {order.destination.name}
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {order.destination.address.city}, {order.destination.address.province}
+        </div>
+        <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+          {order.references.orderNumber && <span>JBG {order.references.orderNumber}</span>}
+          {order.references.partnerOrderNumber && (
+            <span>Agente {order.references.partnerOrderNumber}</span>
+          )}
+        </div>
+        <div className="truncate text-xs text-muted-foreground">
+          {order.createdBy.name} · {order.store.name} ·{" "}
+          {createdAt.toLocaleDateString("es-MX")}{" "}
+          {createdAt.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
+        </div>
       </div>
 
       <div className="flex items-end justify-between gap-2 border-t pt-2 text-sm">
@@ -118,12 +115,12 @@ export const OrderCard = ({
             <div className="text-xs text-muted-foreground">Total guías</div>
             <CurrencyAmount
               money={order.financials.totalPrice}
-              date={new Date(order.createdAt)}
+              date={createdAt}
               align="start"
             />
           </div>
         )}
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <div className="text-xs text-muted-foreground">Total facturado</div>
           <CurrencyAmount
             money={order.financials.totalBilled}
@@ -150,21 +147,15 @@ export const OrderCard = ({
             </div>
           )}
         </div>
-        <OrderActionsMenu
-          order={order}
-          canEdit={canEdit}
-          canEditHQ={canEditHQ}
-          canDelete={canDelete}
-          downloadingLabel={downloadingLabel}
-          downloadingInvoice={downloadingInvoice}
-          sendingInvoiceOrderId={sendingInvoiceOrderId}
-          onPrintLabel={onPrintLabel}
-          onPrintInvoice={onPrintInvoice}
-          onSendInvoiceEmail={onSendInvoiceEmail}
-          onEdit={onEdit}
-          onCompleteSale={onCompleteSale}
-          onDelete={onDelete}
-        />
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11 shrink-0"
+          aria-label={`Acciones de la orden ${orderReferenceLabel(order.references) || order.id}`}
+          onClick={() => onOpenActions(order)}
+        >
+          <MoreHorizontal className="size-5" />
+        </Button>
       </div>
     </div>
   );

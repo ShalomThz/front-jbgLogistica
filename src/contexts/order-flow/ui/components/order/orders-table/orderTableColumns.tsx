@@ -6,6 +6,8 @@ import {
 } from "@contexts/shared/shadcn";
 import { CarrierLogo } from "@contexts/shared/ui/components/CarrierLogo";
 import type { LabelSource } from "@contexts/shipping/ui/labels/labelOptions";
+import type { InvoiceVariant } from "@contexts/sales/ui/invoices/invoiceActions";
+import { COLLECTION_HINT } from "@contexts/shared/domain/schemas/CollectionStatus";
 import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { OrderProgressBar } from "../OrderProgressBar";
@@ -24,7 +26,7 @@ export interface OrderColumnContext {
   downloadingInvoice: string | null;
   sendingInvoiceOrderId: string | null;
   onPrintLabel: (order: OrderListView, source: LabelSource) => void;
-  onPrintInvoice: (order: OrderListView) => void;
+  onPrintInvoice: (order: OrderListView, variant: InvoiceVariant) => void;
   onSendInvoiceEmail: (order: OrderListView) => void;
   onEdit: (order: OrderListView) => void;
   onCompleteSale: (order: OrderListView) => void;
@@ -268,7 +270,7 @@ export const ORDER_COLUMNS: OrderColumn[] = [
     // Manual: en qué paso va el cobro. Quien lo ve también lo cambia.
     id: "collection",
     label: "Cobranza",
-    hint: "Seguimiento manual del cobro: cuenta enviada, pago enviado, confirmado. No cambia el pago; eso es \"Pago JBG\".",
+    hint: COLLECTION_HINT,
     interactive: true,
     requires: "collection",
     cell: (order, ctx) => (

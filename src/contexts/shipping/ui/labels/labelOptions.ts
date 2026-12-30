@@ -3,6 +3,8 @@ import type { OrderType } from "@contexts/sales/domain/schemas/order/Order";
 import type { LabelVariant } from "@contexts/shipping/domain/schemas/value-objects/LabelVariant";
 import type { ShipmentPrimitives } from "@contexts/shipping/domain/schemas/shipment/Shipment";
 import { shipmentRepository } from "@contexts/shipping/infrastructure/services/shipments/shipmentRepository";
+import { parseApiError } from "@contexts/shared/infrastructure/http/errors";
+import { toast } from "sonner";
 
 /**
  * How a label option produces its PDF:
@@ -33,8 +35,11 @@ export interface LabelOption {
   title: string;
   source: LabelSource;
   group: LabelGroup;
-  /** Accent classes for the dropdown/menu item. */
+  /** Accent classes for the dropdown/menu item (with its `focus:` highlight). */
   className: string;
+  /** The same accent for a plain touch button: no `focus:` highlight, which on
+   * a phone keeps the tapped button painted while the actions sheet stays open. */
+  sheetClassName: string;
   /** Whether this option can be produced for the given shipment. */
   isAvailable: (shipment: ShipmentPrimitives, order: LabelOrderContext) => boolean;
 }
@@ -71,6 +76,8 @@ export const LABEL_OPTIONS: LabelOption[] = [
     group: "cargo",
     className:
       "bg-blue-50 text-blue-700 focus:bg-blue-100 focus:text-blue-800 dark:bg-blue-950/30 dark:text-blue-400 dark:focus:bg-blue-950/50",
+    sheetClassName:
+      "bg-blue-50 text-blue-700 active:bg-blue-100 dark:bg-blue-950/30 dark:text-blue-400 dark:active:bg-blue-950/50",
     isAvailable: hasInternalLabel,
   },
   {
@@ -80,6 +87,8 @@ export const LABEL_OPTIONS: LabelOption[] = [
     group: "agente",
     className:
       "bg-orange-50 text-orange-700 focus:bg-orange-100 focus:text-orange-800 dark:bg-orange-950/30 dark:text-orange-400 dark:focus:bg-orange-950/50",
+    sheetClassName:
+      "bg-orange-50 text-orange-700 active:bg-orange-100 dark:bg-orange-950/30 dark:text-orange-400 dark:active:bg-orange-950/50",
     isAvailable: hasInternalLabel,
   },
   {
@@ -89,6 +98,8 @@ export const LABEL_OPTIONS: LabelOption[] = [
     group: "agente",
     className:
       "bg-teal-50 text-teal-700 focus:bg-teal-100 focus:text-teal-800 dark:bg-teal-950/30 dark:text-teal-400 dark:focus:bg-teal-950/50",
+    sheetClassName:
+      "bg-teal-50 text-teal-700 active:bg-teal-100 dark:bg-teal-950/30 dark:text-teal-400 dark:active:bg-teal-950/50",
     isAvailable: hasInternalLabel,
   },
   {
@@ -98,6 +109,8 @@ export const LABEL_OPTIONS: LabelOption[] = [
     group: "anticipo",
     className:
       "bg-amber-50 text-amber-700 focus:bg-amber-100 focus:text-amber-800 dark:bg-amber-950/30 dark:text-amber-400 dark:focus:bg-amber-950/50",
+    sheetClassName:
+      "bg-amber-50 text-amber-700 active:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-400 dark:active:bg-amber-950/50",
     isAvailable: hasAgentLabel,
   },
   {
@@ -107,6 +120,8 @@ export const LABEL_OPTIONS: LabelOption[] = [
     group: "carrier",
     className:
       "bg-violet-50 text-violet-700 focus:bg-violet-100 focus:text-violet-800 dark:bg-violet-950/30 dark:text-violet-400 dark:focus:bg-violet-950/50",
+    sheetClassName:
+      "bg-violet-50 text-violet-700 active:bg-violet-100 dark:bg-violet-950/30 dark:text-violet-400 dark:active:bg-violet-950/50",
     isAvailable: hasCarrierDocument,
   },
 ];
@@ -155,19 +170,55 @@ const resolveLabelUrl = async (
   return { url, cleanup: () => URL.revokeObjectURL(url) };
 };
 
-/** Opens a label in a new tab and triggers the print dialog. */
+/** Message id so repeated failures collapse into one toast. */
+const TOAST_ID = "label";
+
+/** El object URL se libera con retraso: la ventana de impresión o la descarga
+ * pueden seguir leyéndolo después de abrirse. */
+const REVOKE_DELAY_MS = 60_000;
+
+/**
+ * Abre la etiqueta en una pestaña nueva y lanza el diálogo de impresión.
+ *
+ * La ventana se abre **antes** de pedir el PDF, como en `printInvoice`: el
+ * `window.open` posterior a la espera pierde la activación del click y el
+ * navegador lo bloquea (sobre todo en el celular), dejando el botón sin efecto.
+ *
+ * La guía del transportista es un documento de otro dominio: se abre y se
+ * imprime desde su visor, porque `print()` no se puede llamar entre orígenes.
+ */
 export const printLabel = async (
   shipment: ShipmentPrimitives,
   source: LabelSource,
 ): Promise<void> => {
-  const { url } = await resolveLabelUrl(shipment, source);
-  if (!url) return;
-  const printWindow = window.open(url, "_blank");
-  if (source.kind === "carrier") {
-    printWindow?.print();
+  const carrierUrl =
+    source.kind === "carrier" ? shipment.label?.documentUrl ?? "" : null;
+  if (carrierUrl === "") return;
+
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    toast.error(
+      "Tu navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para este sitio.",
+      { id: TOAST_ID },
+    );
     return;
   }
-  printWindow?.addEventListener("load", () => printWindow.print());
+
+  if (carrierUrl) {
+    printWindow.opener = null;
+    printWindow.location.replace(carrierUrl);
+    return;
+  }
+
+  try {
+    const { url, cleanup } = await resolveLabelUrl(shipment, source);
+    printWindow.addEventListener("load", () => printWindow.print());
+    printWindow.location.replace(url);
+    window.setTimeout(cleanup, REVOKE_DELAY_MS);
+  } catch (error) {
+    printWindow.close();
+    toast.error(parseApiError(error), { id: TOAST_ID });
+  }
 };
 
 /** Downloads a label file (or opens the carrier's document in a new tab). */
@@ -181,10 +232,14 @@ export const downloadLabel = async (
       window.open(shipment.label.documentUrl, "_blank");
     return;
   }
-  const { url, cleanup } = await resolveLabelUrl(shipment, source);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  cleanup();
+  try {
+    const { url, cleanup } = await resolveLabelUrl(shipment, source);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    window.setTimeout(cleanup, REVOKE_DELAY_MS);
+  } catch (error) {
+    toast.error(parseApiError(error), { id: TOAST_ID });
+  }
 };

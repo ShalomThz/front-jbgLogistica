@@ -35,6 +35,9 @@ import { cn } from "@contexts/shared/shadcn/lib/utils";
 interface OrderCollectionControlProps {
   order: OrderListView;
   canEdit: boolean;
+  /** Escribe la fecha y hora exactas del último cambio en vez de dejarlas en
+   * el tooltip, que en pantalla táctil no aparece. */
+  exactDate?: boolean;
 }
 
 /** Cuatro puntos, rellenos hasta el paso actual: dice que es un proceso y en
@@ -51,17 +54,22 @@ const StepDots = ({ status }: { status: CollectionStatus }) => {
   );
 };
 
-/** "hace 3 días · Ana", con la fecha exacta en el tooltip. Nada si nadie lo
- * ha cambiado. */
-const LastChange = ({ order }: { order: OrderListView }) => {
+/** "hace 3 días · Ana", con la fecha exacta en el tooltip; con `exactDate`,
+ * la fecha exacta escrita. Nada si nadie lo ha cambiado. */
+const LastChange = ({ order, exactDate }: { order: OrderListView; exactDate: boolean }) => {
   const { updatedByName, updatedAt } = order.financials.collection;
   if (!updatedByName || !updatedAt) return null;
   const date = new Date(updatedAt);
+  const exact = date.toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+  if (exactDate) {
+    return (
+      <span className="text-[11px] text-muted-foreground">
+        {updatedByName} · {exact}
+      </span>
+    );
+  }
   return (
-    <span
-      className="max-w-40 truncate text-[11px] text-muted-foreground"
-      title={`${updatedByName} · ${date.toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })}`}
-    >
+    <span className="max-w-40 truncate text-[11px] text-muted-foreground" title={`${updatedByName} · ${exact}`}>
       {formatDistanceToNow(date, { addSuffix: true, locale: es })} · {updatedByName}
     </span>
   );
@@ -72,7 +80,7 @@ const LastChange = ({ order }: { order: OrderListView }) => {
  * cambio tiene algo que conviene saber ("confirmado sin pagos"), se muestra
  * antes de guardar; si no, se guarda directo.
  */
-export const OrderCollectionControl = ({ order, canEdit }: OrderCollectionControlProps) => {
+export const OrderCollectionControl = ({ order, canEdit, exactDate = false }: OrderCollectionControlProps) => {
   const { changeCollectionStatus, isChangingCollectionStatus } = useOrders({ enabled: false });
   const [pending, setPending] = useState<{ status: CollectionStatus; warnings: string[] } | null>(null);
   const status = order.financials.collection.status;
@@ -86,7 +94,7 @@ export const OrderCollectionControl = ({ order, canEdit }: OrderCollectionContro
           <StepDots status={status} />
           {COLLECTION_STATUS_LABELS[status]}
         </Badge>
-        <LastChange order={order} />
+        <LastChange order={order} exactDate={exactDate} />
       </div>
     );
   }
@@ -139,7 +147,7 @@ export const OrderCollectionControl = ({ order, canEdit }: OrderCollectionContro
           ))}
         </SelectContent>
       </Select>
-      <LastChange order={order} />
+      <LastChange order={order} exactDate={exactDate} />
 
       <Dialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
         <DialogContent className="sm:max-w-sm">

@@ -15,7 +15,10 @@ import {
 import { cn } from "@contexts/shared/shadcn/lib/utils";
 import { Info } from "lucide-react";
 import type { LabelSource } from "@contexts/shipping/ui/labels/labelOptions";
+import type { InvoiceVariant } from "@contexts/sales/ui/invoices/invoiceActions";
 import { useMemo } from "react";
+import { useOrderActionsSheet } from "../../../hooks/orders/useOrderActionsSheet";
+import { OrderActionsSheet } from "./OrderActionsSheet";
 import { OrderCard } from "./OrderCard";
 import {
   ORDER_COLUMNS,
@@ -58,7 +61,7 @@ interface OrdersTableProps {
   sendingInvoiceOrderId: string | null;
   onOpenDetail: (order: OrderListView) => void;
   onPrintLabel: (order: OrderListView, source: LabelSource) => void;
-  onPrintInvoice: (order: OrderListView) => void;
+  onPrintInvoice: (order: OrderListView, variant: InvoiceVariant) => void;
   onSendInvoiceEmail: (order: OrderListView) => void;
   onEdit: (order: OrderListView) => void;
   onCompleteSale: (order: OrderListView) => void;
@@ -88,6 +91,8 @@ export const OrdersTable = ({
     () => visibleOrderColumns(ORDER_COLUMNS, access, isHidden),
     [access, isHidden],
   );
+
+  const actionsSheet = useOrderActionsSheet(orders);
 
   const ctx: OrderColumnContext = {
     canEdit,
@@ -120,22 +125,34 @@ export const OrdersTable = ({
               isHighlighted={order.id === highlightOrderId}
               canEdit={canEdit(order)}
               canEditHQ={canEditHQ}
-              canDelete={canDelete(order)}
               access={access}
-              downloadingLabel={downloadingLabel}
-              downloadingInvoice={downloadingInvoice}
-              sendingInvoiceOrderId={sendingInvoiceOrderId}
               onOpenDetail={onOpenDetail}
-              onPrintLabel={onPrintLabel}
-              onPrintInvoice={onPrintInvoice}
-              onSendInvoiceEmail={onSendInvoiceEmail}
-              onEdit={onEdit}
-              onCompleteSale={onCompleteSale}
-              onDelete={onDelete}
+              onOpenActions={actionsSheet.openFor}
             />
           ))
         )}
       </div>
+
+      {/* Una sola hoja para todas las tarjetas, fuera de ellas: ver
+          OrderActionsSheet. */}
+      <OrderActionsSheet
+        open={actionsSheet.open}
+        order={actionsSheet.order}
+        onClose={actionsSheet.close}
+        access={access}
+        canEdit={canEdit}
+        canEditHQ={canEditHQ}
+        canDelete={canDelete}
+        downloadingLabel={downloadingLabel}
+        downloadingInvoice={downloadingInvoice}
+        sendingInvoiceOrderId={sendingInvoiceOrderId}
+        onPrintLabel={onPrintLabel}
+        onPrintInvoice={onPrintInvoice}
+        onSendInvoiceEmail={onSendInvoiceEmail}
+        onEdit={onEdit}
+        onCompleteSale={onCompleteSale}
+        onDelete={onDelete}
+      />
 
       {/* Desktop: table */}
       <div className="hidden rounded-lg border md:block min-h-0 overflow-hidden [&>div]:max-h-full [&>div]:overflow-auto">

@@ -18,7 +18,6 @@ import {
 import { INCIDENT_LABELS } from "@contexts/shipping/domain/schemas/shipment/ShipmentStages";
 import {
   FINISHED_SHIPMENT_STATUSES,
-  isBeforeSale,
   labelCreationOf,
 } from "@contexts/shipping/domain/schemas/shipment/ShipmentStatuses";
 import {
@@ -36,9 +35,13 @@ import {
 } from "@contexts/shipping/ui/labels/labelOptions";
 import { CancelShipmentDialog } from "../CancelShipmentDialog";
 import {
+  canSendInvoiceEmail,
+  orderEditBlockReason,
+  orderReferenceLabel,
+} from "../orderActions";
+import {
   DisabledReason,
   LABEL_PENDING_REASON,
-  SALE_PROCESSED_REASON,
 } from "../DisabledReason";
 import {
   Button,
@@ -65,7 +68,7 @@ import {
 } from "@contexts/shared/shadcn";
 import { Ban, ChevronDown, DollarSign, Download, FileText, Info, Loader2, Mail, Package, Pencil, Printer, Route, Store, Tag, Trash2, TriangleAlert, Users } from "lucide-react";
 import boxIsometricSvg from "@/assets/box-isometric.svg";
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
 import { useBoxes } from "@contexts/inventory/infrastructure/hooks/boxes/useBoxes";
@@ -156,16 +159,28 @@ export const OrderDetailDialog = ({
 
   // Cada apertura arranca en `defaultTab`, no en la última pestaña vista —
   // se ajusta en render al detectar el cambio de `open`, sin efecto.
+  // También se olvida la ruta pendiente de una apertura anterior.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setActiveTab(defaultTab);
+    if (open) {
+      setActiveTab(defaultTab);
+      setPendingRoute(null);
+    }
   }
 
+  // Se navega recién con el diálogo cerrado. La ruta ya usada se recuerda en un
+  // ref: `navigate` cambia de identidad con cada cambio de URL (BrowserRouter) y
+  // sin esto el efecto volvería a navegar a la misma ruta.
+  const navigatedRouteRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!open && pendingRoute) {
+    if (open) {
+      navigatedRouteRef.current = null;
+      return;
+    }
+    if (pendingRoute && navigatedRouteRef.current !== pendingRoute) {
+      navigatedRouteRef.current = pendingRoute;
       navigate(pendingRoute);
-      setPendingRoute(null);
     }
   }, [open, pendingRoute, navigate]);
 
@@ -181,21 +196,10 @@ export const OrderDetailDialog = ({
   const labelPending =
     !!shipment && labelCreationOf(shipment) === "pending";
   // El formulario del agente ya no se abre cuando HQ eligió la paquetería: el
-  // back rechaza cambiar los datos de la guía (ver OrderActionsMenu).
-  const partnerEditBlockReason = labelPending
-    ? LABEL_PENDING_REASON
-    : shipment && !isBeforeSale(shipment.status)
-      ? SALE_PROCESSED_REASON
-      : null;
-  // Los números con los que la gente nombra la orden. Vacío cuando no tiene
-  // ninguno todavía, y ahí el título cae al uuid.
-  const referenceLabel = [
-    references.orderNumber,
-    references.partnerOrderNumber,
-  ]
-    .filter(Boolean)
-    .map((n) => `#${n}`)
-    .join(" · ");
+  // back rechaza cambiar los datos de la guía. La misma regla que el menú.
+  const partnerEditBlockReason = orderEditBlockReason(order);
+  // Vacío cuando no tiene ningún número todavía, y ahí el título cae al uuid.
+  const referenceLabel = orderReferenceLabel(references);
 
   // La misma fuente que la barra de la tabla, para que el encabezado no cuente
   // otra historia: de acá salen la etiqueta, el tono y el "qué falta".
@@ -1023,7 +1027,7 @@ export const OrderDetailDialog = ({
                     </DropdownMenuItem>
                   </>
                 )}
-                {canPrintInvoice && userCanEdit && origin.email && onSendInvoiceEmail && (
+                {user && canSendInvoiceEmail(order, user) && onSendInvoiceEmail && (
                   <DropdownMenuItem
                     disabled={sendingInvoiceOrderId === order.id}
                     onClick={() => onSendInvoiceEmail(order)}

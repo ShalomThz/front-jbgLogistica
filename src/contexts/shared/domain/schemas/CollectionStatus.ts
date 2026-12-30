@@ -17,6 +17,11 @@ export const COLLECTION_STATUS_LABELS: Record<CollectionStatus, string> = {
   CONFIRMED: "Confirmado",
 };
 
+/** Qué es la cobranza, dicho una vez: lo usan el encabezado de la columna y la
+ * hoja de acciones del celular. */
+export const COLLECTION_HINT =
+  'Seguimiento manual del cobro: cuenta enviada, pago enviado, confirmado. No cambia el pago; eso es "Pago JBG".';
+
 /** Qué significa cada paso, para quien elige en la lista. */
 export const COLLECTION_STATUS_DESCRIPTIONS: Record<CollectionStatus, string> = {
   PENDING: "Falta mandarle la cuenta al cliente",
