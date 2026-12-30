@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   TONE_OUTLINE,
   TONE_RING,
@@ -52,6 +53,30 @@ interface Props {
  */
 export const ConsolidationStageTimeline = ({ current }: Props) => {
   const currentIndex = stageIndex(current);
+  // En pantallas angostas los ocho pasos no caben y la fila se desliza de
+  // lado: se centra la etapa actual, si no un consolidado avanzado abre
+  // mostrando sólo las primeras etapas.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const step = scroller?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!scroller || !step) return;
+    const center = () => {
+      if (scroller.scrollWidth <= scroller.clientWidth) return;
+      const box = scroller.getBoundingClientRect();
+      const target = step.getBoundingClientRect();
+      scroller.scrollLeft += target.left - box.left - (box.width - target.width) / 2;
+    };
+    // También al cambiar de ancho: al montar, la página todavía se acomoda
+    // (fuentes, tarjetas) y el centrado de ese momento queda corrido.
+    if (typeof ResizeObserver === "undefined") {
+      center();
+      return;
+    }
+    const observer = new ResizeObserver(center);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [current]);
 
   const stateOf = (stage: ConsolidationStage): StepState => {
     if (stage === current) return "current";
@@ -59,7 +84,7 @@ export const ConsolidationStageTimeline = ({ current }: Props) => {
   };
 
   return (
-    <div className="min-w-0 overflow-x-auto px-1 pt-2.5 pb-1">
+    <div ref={scrollerRef} className="min-w-0 overflow-x-auto px-1 pt-2.5 pb-1">
       <ol className="flex min-w-max sm:min-w-0">
         {consolidationStages.map((stage, index) => {
           const state = stateOf(stage);

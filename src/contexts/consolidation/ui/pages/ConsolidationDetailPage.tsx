@@ -32,7 +32,7 @@ import { TONE_FILL, TONE_OUTLINE, TONE_TEXT } from "@contexts/shared/domain/sche
 import { useAuth } from "@contexts/iam/infrastructure/hooks/auth/useAuth";
 import { consolidationPolicies } from "@contexts/shared/domain/policies/consolidation.policy";
 import { orderPolicies } from "@contexts/shared/domain/policies/order.policy";
-import { useUsers } from "@contexts/iam/infrastructure/hooks/users/useUsers";
+import { useConsolidationVerifiers } from "@contexts/consolidation/infrastructure/hooks/useConsolidationVerifiers";
 import {
   useConsolidation,
   useConsolidationActions,
@@ -40,16 +40,20 @@ import {
 import type { ConsolidationHistoryEntryPrimitives } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
 import { STAGE_LABELS, toneForStage } from "@contexts/consolidation/domain/schemas/consolidation/ConsolidationStages";
 import {
-  VERIFICATION_LABELS,
   VERIFICATION_TONE,
-  type ConsolidatedOrderDetailPrimitives,
   type ConsolidatedOrderVerificationStatus,
 } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
-import { STAGE_LABELS as SHIPMENT_STAGE_LABELS } from "@contexts/shipping/domain/schemas/shipment/ShipmentStages";
 import {
-  SHIPMENT_STATUS_LABELS,
-  SHIPMENT_STATUS_TONE,
-} from "@contexts/shipping/domain/schemas/shipment/ShipmentStatuses";
+  CommentControl,
+  ConsolidatedOrderCard,
+  RastreoBadge,
+  VerificationControl,
+  VerifierSelect,
+} from "@contexts/consolidation/ui/components/ConsolidatedOrderReview";
+import {
+  VERIFICATION_CONFIG,
+  VERIFICATION_OPTIONS,
+} from "@contexts/consolidation/ui/components/consolidatedOrderReviewConfig";
 import { ConsolidationStageTimeline } from "@contexts/consolidation/ui/components/ConsolidationStageTimeline";
 import { ConsolidationAdvanceStageDialog } from "@contexts/consolidation/ui/components/ConsolidationAdvanceStageDialog";
 import { AddOrdersDialog } from "@contexts/consolidation/ui/components/AddOrdersDialog";
@@ -69,7 +73,6 @@ import { countVerification } from "@contexts/consolidation/domain/countVerificat
 import { VerificationBar } from "@contexts/consolidation/ui/components/VerificationBar";
 import { CarrierLogo } from "@contexts/shared/ui/components/CarrierLogo";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
-import type { StatusTone } from "@contexts/shared/domain/schemas/StatusTone";
 import {
   ArrowLeft,
   Boxes,
@@ -77,14 +80,10 @@ import {
   Camera,
   ChevronDown,
   CircleCheck,
-  Clock,
-  ExternalLink,
   FilePlus,
   Gauge,
-  Loader2,
   MapPin,
   MessageSquare,
-  MessageSquarePlus,
   PackageMinus,
   PackagePlus,
   Pencil,
@@ -93,7 +92,6 @@ import {
   Search,
   Trash2,
   Truck,
-  TriangleAlert,
   User,
   Users,
   Weight,
@@ -193,48 +191,6 @@ function orderLabel(o: { orderNumber: string | null; partnerOrderNumber: string 
   return o.orderNumber ?? o.partnerOrderNumber ?? o.orderId.slice(0, 8).toUpperCase();
 }
 
-/** "Rastreo" sale del envío, con el mismo vocabulario y color que el resto de
- * la app (`orderProgress`): la etapa dice dónde está, el estatus de quién es la
- * pelota, y una incidencia abierta lo vuelve problema. */
-function rastreoFor(
-  o: Pick<
-    ConsolidatedOrderDetailPrimitives,
-    "orderStatus" | "shipmentStage" | "shipmentStatus" | "hasShipmentIncident"
-  >,
-): { label: string; tone: StatusTone } {
-  // Los cortes ganan sobre cualquier avance.
-  if (o.orderStatus === "CANCELLED" || o.shipmentStatus === "CANCELLED") {
-    return { label: "Cancelada", tone: "stopped" };
-  }
-  if (o.shipmentStatus === "RETURNED") {
-    return { label: SHIPMENT_STATUS_LABELS.RETURNED, tone: "stopped" };
-  }
-  if (!o.shipmentStatus) return { label: "Sin envío", tone: "draft" };
-  // Envío en borrador: todavía no arranca el recorrido, no hay etapa.
-  if (!o.shipmentStage) {
-    return { label: SHIPMENT_STATUS_LABELS[o.shipmentStatus], tone: "draft" };
-  }
-  return {
-    label: SHIPMENT_STAGE_LABELS[o.shipmentStage],
-    tone: o.hasShipmentIncident ? "stopped" : SHIPMENT_STATUS_TONE[o.shipmentStatus],
-  };
-}
-
-/** La columna "Verificación": la revisión que captura quien verifica para este
- * renglón del consolidado. El orden es el de las opciones del select. */
-const VERIFICATION_CONFIG: Record<
-  ConsolidatedOrderVerificationStatus,
-  { label: string; tone: StatusTone; icon: React.ElementType }
-> = {
-  REVIEWED: { label: VERIFICATION_LABELS.REVIEWED, tone: VERIFICATION_TONE.REVIEWED, icon: CircleCheck },
-  PENDING: { label: VERIFICATION_LABELS.PENDING, tone: VERIFICATION_TONE.PENDING, icon: Clock },
-  ALERT: { label: VERIFICATION_LABELS.ALERT, tone: VERIFICATION_TONE.ALERT, icon: TriangleAlert },
-};
-
-const VERIFICATION_OPTIONS = Object.keys(
-  VERIFICATION_CONFIG,
-) as ConsolidatedOrderVerificationStatus[];
-
 export const ConsolidationDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -305,12 +261,9 @@ export const ConsolidationDetailPage = () => {
   };
 
   const { data, isLoading } = useConsolidation(id);
-  const { users } = useUsers({ enabled: canVerifyOrders });
-  // Sólo puede quedar como verificador quien tiene el permiso de verificar.
-  const verifierUsers = useMemo(
-    () => users.filter(consolidationPolicies.verifyOrders),
-    [users],
-  );
+  // Sólo puede quedar como verificador quien tiene el permiso de verificar:
+  // el back los lista todos, sin el tope de `/user/find`.
+  const { verifiers: verifierUsers } = useConsolidationVerifiers({ enabled: canVerifyOrders });
   const {
     updateDetails,
     isUpdatingDetails,
@@ -453,6 +406,56 @@ export const ConsolidationDetailPage = () => {
   const verifierFor = (o: (typeof orders)[number]): string | null => {
     if (o.orderId in verifierDrafts) return verifierDrafts[o.orderId];
     return o.verifiedByUserId ?? (canVerifyOrders && user ? user.id : null);
+  };
+
+  // Los controles de revisión de una orden, iguales en la fila de la tabla y
+  // en la tarjeta del celular (`touch`: a tamaño de dedo).
+  const review = (o: (typeof orders)[number]) => {
+    const status = verificationDrafts[o.orderId] ?? o.verificationStatus;
+    // Verificador ya guardado que perdió el permiso: el detalle trae su nombre
+    // y se conserva sólo en su orden.
+    const former =
+      o.verifiedBy && !verifierUsers.some((u) => u.id === o.verifiedBy?.id)
+        ? o.verifiedBy
+        : undefined;
+    return {
+      rastreo: (
+        <RastreoBadge
+          order={o}
+          canOpen={canViewOrders}
+          opening={openingOrderId === o.orderId}
+          onOpen={() => openOrderDetail(o.orderId, "historial")}
+        />
+      ),
+      verification: (touch = false) => (
+        <VerificationControl
+          status={status}
+          savedStatus={o.verificationStatus}
+          verifiedAt={o.verifiedAt}
+          canVerify={canVerifyOrders}
+          touch={touch}
+          onChange={(v) => setVerificationDrafts((d) => ({ ...d, [o.orderId]: v }))}
+        />
+      ),
+      verifier: (touch = false) => (
+        <VerifierSelect
+          value={verifierFor(o)}
+          users={verifierUsers}
+          former={former}
+          touch={touch}
+          onChange={(v) => setVerifierDrafts((d) => ({ ...d, [o.orderId]: v }))}
+        />
+      ),
+      comment: (touch = false) => (
+        <CommentControl
+          canReview={canReviewOrders}
+          draft={commentDrafts[o.orderId] ?? o.comment ?? ""}
+          savedComment={o.comment}
+          touch={touch}
+          onEdit={() => setEditingCommentId(o.orderId)}
+        />
+      ),
+    };
   };
 
   const dirtyReviews = orders.filter((o) => {
@@ -683,7 +686,10 @@ export const ConsolidationDetailPage = () => {
         onValueChange={(v) => setActiveTab(v as (typeof TABS)[number])}
         className="flex flex-col md:min-h-0 md:flex-1"
       >
-        <TabsList className="h-auto flex-wrap gap-1">
+        {/* En el celular las pestañas van en una fila que se desliza de lado;
+            desde `md` se acomodan en renglones. La altura fija del `TabsList`
+            se anula con su mismo selector, si no se encima al contenido. */}
+        <TabsList className="w-full justify-start gap-1 overflow-x-auto group-data-[orientation=horizontal]/tabs:h-auto md:w-fit md:flex-wrap">
           {TABS.map((tab) => (
             <TabsTrigger key={tab} value={tab} className="flex-none text-sm">
               {TAB_LABELS[tab]}
@@ -727,7 +733,7 @@ export const ConsolidationDetailPage = () => {
             </CardContent>
           </Card>
 
-          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
             <SummaryCard title="Órdenes en este embarque" onViewAll={() => setActiveTab("ordenes")}>
               {orders.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sin órdenes todavía.</p>
@@ -914,9 +920,8 @@ export const ConsolidationDetailPage = () => {
               </div>
 
               {/* `Table` trae su propio div con scroll: se le pasa el alto para que
-                  el encabezado sticky siga fijo (igual que la tabla de órdenes). */}
-              {/* En móvil la tabla tiene un alto propio (la página ya
-                  scrollea) para conservar el encabezado fijo. */}
+                  el encabezado sticky siga fijo (igual que la tabla de órdenes).
+                  En el celular van tarjetas: la página entera scrollea. */}
               {filteredOrders.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
                   Ninguna orden coincide con la búsqueda o el filtro.
@@ -932,7 +937,42 @@ export const ConsolidationDetailPage = () => {
                   </Button>
                 </div>
               ) : (
-              <div className="min-h-0 flex-1 overflow-hidden rounded-md border [&>div]:max-h-[70dvh] [&>div]:overflow-auto md:[&>div]:max-h-full">
+              <>
+              <div className="space-y-3 md:hidden">
+                {filteredOrders.map((o) => {
+                  const r = review(o);
+                  return (
+                    <ConsolidatedOrderCard
+                      key={o.orderId}
+                      order={o}
+                      rastreo={r.rastreo}
+                      onOpen={
+                        canViewOrders ? () => openOrderDetail(o.orderId, "resumen") : undefined
+                      }
+                      onRemove={canChangeOrders ? () => setRemovingOrderId(o.orderId) : undefined}
+                      review={
+                        <>
+                          <div>
+                            <p className="mb-1 text-xs font-medium">Verificación</p>
+                            {r.verification(true)}
+                          </div>
+                          {canVerifyOrders && (
+                            <div>
+                              <p className="mb-1 text-xs font-medium">Usuario verificador</p>
+                              {r.verifier(true)}
+                            </div>
+                          )}
+                          <div>
+                            <p className="mb-1 text-xs font-medium">Comentario</p>
+                            {r.comment(true)}
+                          </div>
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </div>
+              <div className="hidden min-h-0 flex-1 overflow-hidden rounded-md border md:block [&>div]:max-h-full [&>div]:overflow-auto">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-background">
                     <TableRow>
@@ -952,17 +992,7 @@ export const ConsolidationDetailPage = () => {
                   </TableHeader>
                   <TableBody>
                     {filteredOrders.map((o) => {
-                      const rastreo = rastreoFor(o);
-                      const verificationStatus =
-                        verificationDrafts[o.orderId] ?? o.verificationStatus;
-                      const verification = VERIFICATION_CONFIG[verificationStatus];
-                      const VerificationIcon = verification.icon;
-                      const draft = commentDrafts[o.orderId] ?? o.comment ?? "";
-                      const formerVerifier =
-                        o.verifiedByUserId &&
-                        !verifierUsers.some((u) => u.id === o.verifiedByUserId)
-                          ? users.find((u) => u.id === o.verifiedByUserId)
-                          : undefined;
+                      const r = review(o);
                       return (
                         <TableRow
                           key={o.orderId}
@@ -975,38 +1005,7 @@ export const ConsolidationDetailPage = () => {
                           }
                         >
                           <TableCell onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              title="Ver línea de tiempo de la orden"
-                              disabled={!canViewOrders || openingOrderId === o.orderId}
-                              onClick={() => openOrderDetail(o.orderId, "historial")}
-                              className={cn(
-                                "rounded-md transition-opacity",
-                                canViewOrders && "cursor-pointer hover:opacity-80 disabled:cursor-wait",
-                              )}
-                            >
-                              <Badge
-                                variant="outline"
-                                className={cn("gap-1", TONE_OUTLINE[rastreo.tone])}
-                              >
-                                {rastreo.label}
-                                {openingOrderId === o.orderId ? (
-                                  <Loader2 className="size-3 animate-spin" />
-                                ) : (
-                                  canViewOrders && <ExternalLink className="size-3" />
-                                )}
-                              </Badge>
-                            </button>
-                            {/* Junto al rastreo: el aviso de país se lee sin
-                              buscarlo en la columna de destino. */}
-                            {o.hasCountryMismatch && (
-                              <Badge
-                                variant="outline"
-                                className="mt-1 block w-fit border-status-attention/40 text-status-attention-fg"
-                              >
-                                Otro país
-                              </Badge>
-                            )}
+                            {r.rastreo}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
@@ -1060,105 +1059,15 @@ export const ConsolidationDetailPage = () => {
                             {o.section ? <Badge variant="outline">{o.section}</Badge> : "—"}
                           </TableCell>
                           <TableCell onClick={(e) => e.stopPropagation()}>
-                            {canVerifyOrders ? (
-                              <Select
-                                value={verificationStatus}
-                                onValueChange={(v) =>
-                                  setVerificationDrafts((d) => ({
-                                    ...d,
-                                    [o.orderId]: v as ConsolidatedOrderVerificationStatus,
-                                  }))
-                                }
-                              >
-                                <SelectTrigger
-                                  size="sm"
-                                  className={cn("min-w-32 text-xs shadow-none", TONE_OUTLINE[verification.tone])}
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {VERIFICATION_OPTIONS.map((v) => {
-                                    const { label, icon: Icon, tone } = VERIFICATION_CONFIG[v];
-                                    return (
-                                      <SelectItem key={v} value={v} className="text-xs">
-                                        <Icon className={cn("size-3.5", TONE_TEXT[tone])} />
-                                        {label}
-                                      </SelectItem>
-                                    );
-                                  })}
-                                </SelectContent>
-                              </Select>
-                            ) : (
-                              <Badge variant="outline" className={cn("gap-1", TONE_OUTLINE[verification.tone])}>
-                                <VerificationIcon className="size-3" />
-                                {verification.label}
-                              </Badge>
-                            )}
-                            {/* Fecha de la verificación guardada; se oculta
-                                mientras hay un cambio sin guardar. */}
-                            {o.verifiedAt && verificationStatus === o.verificationStatus && (
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                {new Date(o.verifiedAt).toLocaleString("es-MX", {
-                                  dateStyle: "short",
-                                  timeStyle: "short",
-                                })}
-                              </p>
-                            )}
+                            {r.verification()}
                           </TableCell>
                           {canVerifyOrders && (
                             <TableCell className="min-w-40" onClick={(e) => e.stopPropagation()}>
-                              <Select
-                                value={verifierFor(o) ?? "none"}
-                                onValueChange={(v) =>
-                                  setVerifierDrafts((d) => ({
-                                    ...d,
-                                    [o.orderId]: v === "none" ? null : v,
-                                  }))
-                                }
-                              >
-                                <SelectTrigger className="h-8 border-transparent bg-transparent text-xs shadow-none hover:border-input">
-                                  <SelectValue placeholder="Sin asignar" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="none">Sin asignar</SelectItem>
-                                  {verifierUsers.map((u) => (
-                                    <SelectItem key={u.id} value={u.id}>
-                                      {u.name}
-                                    </SelectItem>
-                                  ))}
-                                  {/* Verificador ya guardado que perdió el
-                                      permiso: se conserva sólo en su renglón. */}
-                                  {formerVerifier && (
-                                    <SelectItem value={formerVerifier.id}>
-                                      {formerVerifier.name}
-                                    </SelectItem>
-                                  )}
-                                </SelectContent>
-                              </Select>
+                              {r.verifier()}
                             </TableCell>
                           )}
                           <TableCell className="max-w-72 min-w-48 whitespace-normal" onClick={(e) => e.stopPropagation()}>
-                            {!canReviewOrders ? (
-                              <span className="text-xs text-muted-foreground">{o.comment ?? "—"}</span>
-                            ) : draft.trim() ? (
-                              <button
-                                type="button"
-                                title="Editar comentario"
-                                onClick={() => setEditingCommentId(o.orderId)}
-                                className="line-clamp-2 w-full cursor-text rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-muted"
-                              >
-                                {draft}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline"
-                                onClick={() => setEditingCommentId(o.orderId)}
-                              >
-                                <MessageSquarePlus className="size-3.5" />
-                                Agregar comentario
-                              </button>
-                            )}
+                            {r.comment()}
                           </TableCell>
                           {canChangeOrders && (
                             <TableCell onClick={(e) => e.stopPropagation()}>
@@ -1179,9 +1088,12 @@ export const ConsolidationDetailPage = () => {
                   </TableBody>
                 </Table>
               </div>
+              </>
               )}
 
-              <div className="flex items-center justify-between gap-3">
+              {/* En el celular la barra queda fija abajo mientras se revisa la
+                  lista: guardar no obliga a volver al final. */}
+              <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-between gap-3 bg-background px-1 py-2 md:static md:mx-0 md:px-0 md:py-0">
                 <p className="text-xs text-muted-foreground">
                   Mostrando {filteredOrders.length} de {orders.length} orden
                   {orders.length === 1 ? "" : "es"}.
@@ -1189,7 +1101,7 @@ export const ConsolidationDetailPage = () => {
                 {canReviewOrders && (
                   <Button
                     size="sm"
-                    className="gap-1.5"
+                    className="h-11 gap-1.5 md:h-8"
                     disabled={dirtyReviews.length === 0 || isUpdatingOrderComments}
                     onClick={handleSaveReview}
                   >

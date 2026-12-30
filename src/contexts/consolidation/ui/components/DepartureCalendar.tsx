@@ -104,6 +104,12 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
     return map;
   }, [dated.consolidations]);
 
+  // Los días del mes visible con salidas, en orden, para la lista del celular.
+  const agendaDays = days
+    .filter((day) => isSameMonth(day, month))
+    .map((day) => ({ day, items: byDay.get(format(day, "yyyy-MM-dd")) ?? [] }))
+    .filter(({ items }) => items.length > 0);
+
   const open = (id: string) => {
     if (canView) navigate(`/consolidations/${id}`);
   };
@@ -149,7 +155,60 @@ export const DepartureCalendar = ({ country, canView, month, onMonthChange }: Pr
         </div>
       )}
 
-      <Card className="py-0">
+      {/* En el celular las 7 columnas no caben: lista de los días del mes que
+          tienen salidas. Escritorio conserva la cuadrícula. */}
+      <div className={cn("space-y-3 transition-opacity md:hidden", dated.isFetching && "opacity-60")}>
+        {agendaDays.length === 0 ? (
+          <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+            {dated.isLoading ? "Cargando salidas..." : "Sin salidas planeadas este mes."}
+          </p>
+        ) : (
+          agendaDays.map(({ day, items }) => (
+            <Card key={day.toISOString()} className="gap-0 py-0">
+              <CardContent className="p-0">
+                <p
+                  className={cn(
+                    "border-b px-3 py-2 text-sm font-semibold first-letter:uppercase",
+                    isToday(day) && "text-primary",
+                  )}
+                >
+                  {format(day, "EEEE d 'de' MMMM", { locale: es })}
+                  {isToday(day) && " · Hoy"}
+                </p>
+                <ul className="divide-y">
+                  {items.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        disabled={!canView}
+                        onClick={() => open(c.id)}
+                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left active:bg-muted/40 disabled:cursor-default"
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-mono text-sm font-medium break-all">
+                            {c.folio}
+                          </span>
+                          <span className="block text-xs break-words text-muted-foreground">
+                            {c.origin.label} → {c.destination.label}
+                          </span>
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn("shrink-0", TONE_OUTLINE[toneForStage(c.stage)])}
+                        >
+                          {STAGE_LABELS[c.stage]}
+                        </Badge>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+
+      <Card className="hidden py-0 md:flex">
         <CardContent
           className={cn(
             "overflow-x-auto p-0 transition-opacity",

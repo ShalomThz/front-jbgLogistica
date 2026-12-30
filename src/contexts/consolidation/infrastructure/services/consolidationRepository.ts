@@ -21,6 +21,11 @@ import {
   type GetConsolidationResponse,
   type UpdateConsolidationDetailsRequest,
   type UpdateConsolidationOrderCommentsRequest,
+  consolidationVerifiersSchema,
+  findAvailableOrdersResponseSchema,
+  type ConsolidationVerifier,
+  type FindAvailableOrdersRequest,
+  type FindAvailableOrdersResponse,
 } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
 
 interface FindConsolidationsRequest {
@@ -53,6 +58,23 @@ export const consolidationRepository = {
   stats: async (): Promise<ConsolidationStats> => {
     const data = await httpClient<unknown>("/consolidation/stats");
     return consolidationStatsSchema.parse(data);
+  },
+
+  /** Las órdenes que se pueden subir a un consolidado: completadas y sin
+   * consolidado (los filtros los pone el back). */
+  availableOrders: async (
+    request: FindAvailableOrdersRequest,
+  ): Promise<FindAvailableOrdersResponse> => {
+    const data = await httpClient<unknown>("/consolidation/available-orders", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    return findAvailableOrdersResponseSchema.parse(data);
+  },
+
+  verifiers: async (): Promise<ConsolidationVerifier[]> => {
+    const data = await httpClient<unknown>("/consolidation/verifiers");
+    return consolidationVerifiersSchema.parse(data);
   },
 
   getById: async (id: string): Promise<GetConsolidationResponse> => {

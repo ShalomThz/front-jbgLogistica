@@ -34,25 +34,27 @@ import {
   TabsList,
   TabsTrigger,
 } from "@contexts/shared/shadcn";
-import { cn } from "@contexts/shared/shadcn/lib/utils";
 import { PageLoader } from "@contexts/shared/ui/components/PageLoader";
 import { parseApiError } from "@contexts/shared/infrastructure/http/errors";
 import { useAuth } from "@contexts/iam/infrastructure/hooks/auth/useAuth";
 import { consolidationPolicies } from "@contexts/shared/domain/policies/consolidation.policy";
 import {
   consolidationStages,
+  type ConsolidationStage,
   STAGE_LABELS,
   toneForStage,
 } from "@contexts/consolidation/domain/schemas/consolidation/ConsolidationStages";
-import { TONE_OUTLINE, TONE_TEXT } from "@contexts/shared/domain/schemas/StatusTone";
+import { TONE_OUTLINE } from "@contexts/shared/domain/schemas/StatusTone";
 import { useConsolidations } from "@contexts/consolidation/infrastructure/hooks/useConsolidations";
 import { useConsolidationStats } from "@contexts/consolidation/infrastructure/hooks/useConsolidationStats";
 import { useConsolidationFilters } from "@contexts/consolidation/ui/hooks/useConsolidationFilters";
-import { countVerification } from "@contexts/consolidation/domain/countVerification";
 import { formatDeparture } from "@contexts/consolidation/domain/departureDate";
-import { VerificationBar } from "@contexts/consolidation/ui/components/VerificationBar";
+import { ConsolidationCard } from "@contexts/consolidation/ui/components/ConsolidationCard";
 import {
-  VERIFICATION_TONE,
+  CapacityMeter,
+  VerificationMeter,
+} from "@contexts/consolidation/ui/components/ConsolidationMeters";
+import {
   type ConsolidationCountryMetrics,
   type ConsolidationListItem,
 } from "@contexts/consolidation/domain/schemas/consolidation/Consolidation";
@@ -126,6 +128,9 @@ export const ConsolidationsPage = () => {
   const canDelete = user ? consolidationPolicies.delete(user) : false;
 
   const [toDelete, setToDelete] = useState<ConsolidationListItem | null>(null);
+  // Sólo antes de sellar: después es un embarque real y el back lo rechaza.
+  const isDeletable = (stage: ConsolidationStage) =>
+    canDelete && (stage === "PREPARACION" || stage === "CARGANDO");
   const [page, setPage] = useState(1);
   // Aquí y no en el calendario: la pestaña se desmonta al cambiar de vista.
   const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()));
@@ -181,7 +186,9 @@ export const ConsolidationsPage = () => {
   if (isLoading) return <PageLoader />;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-6">
+    // En el celular la página crece y hace scroll entera: con alto fijo, lo de
+    // arriba (métricas, filtros) dejaba a la lista sin espacio.
+    <div className="flex flex-col gap-4 md:h-full md:min-h-0 md:gap-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-amber-50 p-2.5 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
@@ -189,12 +196,12 @@ export const ConsolidationsPage = () => {
           </div>
           <div>
             <h1 className="text-3xl font-semibold tracking-tight">Consolidados</h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="hidden text-sm text-muted-foreground md:block">
               Embarques de tráiler: cajas, ruta y estado de cada consolidado enviado.
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-flow-col gap-2 md:flex">
           <Button variant="outline" className="gap-2" onClick={() => refetch()}>
             <RefreshCw className="size-4" />
             Actualizar
@@ -219,7 +226,22 @@ export const ConsolidationsPage = () => {
         {/* Las métricas son de los consolidados abiertos: los conciliados
             ya no se operan (el listado de abajo sí los muestra). */}
         <p className="text-xs text-muted-foreground">Métricas de los consolidados activos (sin conciliados)</p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border md:hidden">
+          {[
+            ["Consolidados", formatNumber(metrics.consolidations)],
+            ["Cajas", formatNumber(metrics.orders)],
+            ["Libras", `${formatNumber(metrics.weightLb)} lb`],
+            ["Kilogramos", `${formatNumber(metrics.weightKg)} kg`],
+            ["Pies cúbicos", `${formatNumber(metrics.volumeFt3)} ft³`],
+            ["Pies lineales", `${formatNumber(metrics.linearFeet)} ft`],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0 bg-card px-2.5 py-2">
+              <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+              <p className="truncate text-sm font-semibold tabular-nums">{value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="hidden gap-3 md:grid md:grid-cols-3 xl:grid-cols-6">
           <StatCard label="Consolidados" value={formatNumber(metrics.consolidations)} icon={Container} />
           <StatCard label="Cajas" value={formatNumber(metrics.orders)} icon={Package} />
           <StatCard label="Libras" value={`${formatNumber(metrics.weightLb)} lb`} icon={Weight} />
@@ -229,7 +251,7 @@ export const ConsolidationsPage = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="consolidations" className="min-h-0 flex-1">
+      <Tabs defaultValue="consolidations" className="md:min-h-0 md:flex-1">
         <TabsList>
           <TabsTrigger value="consolidations" className="gap-1.5">
             <Truck className="size-4" />
@@ -250,13 +272,13 @@ export const ConsolidationsPage = () => {
           />
         </TabsContent>
 
-        <TabsContent value="consolidations" className="mt-3 flex min-h-0 flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <TabsContent value="consolidations" className="mt-3 flex flex-col gap-4 md:min-h-0">
+      <div className="grid grid-cols-[1fr_auto] gap-3 sm:flex sm:items-center">
         <Input
           placeholder="Buscar folio o ruta..."
           value={filterState.searchQuery}
           onChange={(e) => setFilter("searchQuery", e.target.value)}
-          className="flex-1"
+          className="col-span-2 flex-1"
         />
         <Select
           value={filterState.stageFilter}
@@ -290,8 +312,8 @@ export const ConsolidationsPage = () => {
         </Button>
       </div>
 
-      <Card className="min-h-0 flex-1">
-        <CardContent className="h-full overflow-y-auto p-0">
+      <Card className="gap-0 border-0 bg-transparent py-0 shadow-none md:min-h-0 md:flex-1 md:gap-6 md:border md:bg-card md:py-6 md:shadow-sm">
+        <CardContent className="p-0 md:h-full md:overflow-y-auto">
           {error ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
               <TriangleAlert className="size-10 text-destructive/60" />
@@ -326,146 +348,131 @@ export const ConsolidationsPage = () => {
               )}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Folio</TableHead>
-                  <TableHead>Ruta</TableHead>
-                  <TableHead>Etapa</TableHead>
-                  <TableHead>Cajas</TableHead>
-                  <TableHead>Capacidad</TableHead>
-                  <TableHead>Verificación</TableHead>
-                  <TableHead>Creado</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {consolidations.map(({ consolidation: c, totalLinearFeet, isOverCapacity }) => {
-                  const tone = toneForStage(c.stage);
-                  const capacityPct = Math.min(
-                    100,
-                    Math.round((totalLinearFeet / c.capacityLinearFeet) * 100),
-                  );
-                  const verification = countVerification(c.orders);
-                  return (
-                    <TableRow
-                      key={c.id}
-                      className={canView ? "cursor-pointer" : undefined}
-                      onClick={canView ? () => navigate(`/consolidations/${c.id}`) : undefined}
-                    >
-                      <TableCell>
-                        {canView ? (
-                          <button
-                            type="button"
-                            className="font-mono font-medium text-primary hover:underline"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/consolidations/${c.id}`);
-                            }}
-                          >
-                            {c.folio}
-                          </button>
-                        ) : (
-                          <span className="font-mono font-medium">{c.folio}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        {c.origin.label} → {c.destination.label}
-                        <p className="text-xs text-muted-foreground">
-                          {countryNames[c.origin.country] ?? c.origin.country} →{" "}
-                          {countryNames[c.destination.country] ?? c.destination.country}
-                          {c.plannedDepartureAt &&
-                            ` · Sale ${formatDeparture(c.plannedDepartureAt)}`}
-                        </p>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={TONE_OUTLINE[tone]}>
-                          {STAGE_LABELS[c.stage]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{c.orders.length}</TableCell>
-                      <TableCell className="min-w-36">
-                        <p
-                          className={`text-xs ${isOverCapacity ? "font-medium text-destructive" : "text-muted-foreground"}`}
-                        >
-                          {totalLinearFeet.toFixed(1)} / {c.capacityLinearFeet} ft · {capacityPct}%
-                        </p>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={`h-full rounded-full ${isOverCapacity ? "bg-destructive" : "bg-primary"}`}
-                            style={{ width: `${capacityPct}%` }}
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-36">
-                        {verification.total === 0 ? (
-                          <p className="text-xs text-muted-foreground">Sin órdenes</p>
-                        ) : (
-                          <>
-                            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                              {verification.reviewed} / {verification.total} · {verification.reviewedPct}%
-                              {verification.alert > 0 && (
-                                <span className={cn("inline-flex items-center gap-0.5 font-medium", TONE_TEXT[VERIFICATION_TONE.ALERT])}>
-                                  <TriangleAlert className="size-3" />
-                                  {verification.alert}
-                                </span>
-                              )}
-                            </p>
-                            <VerificationBar count={verification} className="mt-1 h-1.5" />
-                          </>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(c.createdAt)}
-                      </TableCell>
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          {canView && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="gap-1.5"
-                              onClick={() => navigate(`/consolidations/${c.id}`)}
-                            >
-                              <Eye className="size-3.5" />
-                              Ver
-                            </Button>
-                          )}
-                          {/* Sólo antes de sellar: después es un embarque
-                              real y el back lo rechaza. */}
-                          {canDelete &&
-                            (c.stage === "PREPARACION" || c.stage === "CARGANDO") && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button size="icon" variant="ghost" className="size-8">
-                                  <MoreHorizontal className="size-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={() =>
-                                    setToDelete({
-                                      consolidation: c,
-                                      driver: null,
-                                      totalLinearFeet,
-                                      isOverCapacity,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="mr-2 size-4" />
-                                  Eliminar
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </div>
-                      </TableCell>
+            <>
+              <div className="space-y-3 md:hidden">
+                {consolidations.map((item) => (
+                  <ConsolidationCard
+                    key={item.consolidation.id}
+                    item={item}
+                    countryNames={countryNames}
+                    createdLabel={formatDate(item.consolidation.createdAt)}
+                    onOpen={
+                      canView ? () => navigate(`/consolidations/${item.consolidation.id}`) : undefined
+                    }
+                    onDelete={
+                      isDeletable(item.consolidation.stage) ? () => setToDelete(item) : undefined
+                    }
+                  />
+                ))}
+              </div>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Folio</TableHead>
+                      <TableHead>Ruta</TableHead>
+                      <TableHead>Etapa</TableHead>
+                      <TableHead>Cajas</TableHead>
+                      <TableHead>Capacidad</TableHead>
+                      <TableHead>Verificación</TableHead>
+                      <TableHead>Creado</TableHead>
+                      <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {consolidations.map((item) => {
+                      const { consolidation: c, totalLinearFeet, isOverCapacity } = item;
+                      const tone = toneForStage(c.stage);
+                      return (
+                        <TableRow
+                          key={c.id}
+                          className={canView ? "cursor-pointer" : undefined}
+                          onClick={canView ? () => navigate(`/consolidations/${c.id}`) : undefined}
+                        >
+                          <TableCell>
+                            {canView ? (
+                              <button
+                                type="button"
+                                className="font-mono font-medium text-primary hover:underline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`/consolidations/${c.id}`);
+                                }}
+                              >
+                                {c.folio}
+                              </button>
+                            ) : (
+                              <span className="font-mono font-medium">{c.folio}</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {c.origin.label} → {c.destination.label}
+                            <p className="text-xs text-muted-foreground">
+                              {countryNames[c.origin.country] ?? c.origin.country} →{" "}
+                              {countryNames[c.destination.country] ?? c.destination.country}
+                              {c.plannedDepartureAt &&
+                                ` · Sale ${formatDeparture(c.plannedDepartureAt)}`}
+                            </p>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className={TONE_OUTLINE[tone]}>
+                              {STAGE_LABELS[c.stage]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{c.orders.length}</TableCell>
+                          <TableCell className="min-w-36">
+                            <CapacityMeter
+                              totalLinearFeet={totalLinearFeet}
+                              capacityLinearFeet={c.capacityLinearFeet}
+                              isOverCapacity={isOverCapacity}
+                            />
+                          </TableCell>
+                          <TableCell className="min-w-36">
+                            <VerificationMeter orders={c.orders} />
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {formatDate(c.createdAt)}
+                          </TableCell>
+                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-end gap-1">
+                              {canView && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="gap-1.5"
+                                  onClick={() => navigate(`/consolidations/${c.id}`)}
+                                >
+                                  <Eye className="size-3.5" />
+                                  Ver
+                                </Button>
+                              )}
+                                {isDeletable(c.stage) && (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button size="icon" variant="ghost" className="size-8">
+                                      <MoreHorizontal className="size-4" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={() => setToDelete(item)}
+                                    >
+                                      <Trash2 className="mr-2 size-4" />
+                                      Eliminar
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

@@ -83,6 +83,30 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
   inactive: "Inactivos",
 };
 
+function OccupiedMeter({
+  occupied,
+  occupiedPct,
+  capacity,
+}: {
+  occupied: number | null;
+  occupiedPct: number | null;
+  capacity: number;
+}) {
+  if (occupied === null) {
+    return <span className="text-xs text-muted-foreground">Sin consolidado activo</span>;
+  }
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">
+        {occupied.toFixed(1)} / {capacity} ft · {occupiedPct}%
+      </p>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${occupiedPct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export const TrailersPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -163,6 +187,56 @@ export const TrailersPage = () => {
 
   const activeCount = trailers.filter((t) => t.isActive).length;
 
+  // Lo calcula el back: el consolidado abierto de la unidad (va en uno solo a
+  // la vez).
+  const occupancy = (t: TrailerListItem) => {
+    const active = t.activeConsolidation;
+    const occupied = active?.linearFeet ?? null;
+    const occupiedPct =
+      occupied !== null ? Math.min(100, Math.round((occupied / t.capacityLinearFeet) * 100)) : null;
+    return { active, occupied, occupiedPct };
+  };
+
+  // Ocupada: lleva a su consolidado (aunque la hayan desactivado después).
+  // Libre: crear uno con ella. `touch`: a todo el ancho, para el celular.
+  const consolidationAction = (t: TrailerListItem, touch = false) => {
+    const active = t.activeConsolidation;
+    const className = touch ? "h-11 w-full gap-1.5" : "gap-1.5";
+    if (active && canViewConsolidation) {
+      return (
+        <Button
+          size="sm"
+          variant="outline"
+          className={className}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/consolidations/${active.id}`);
+          }}
+        >
+          <Container className="size-3.5" />
+          Ver consolidado
+        </Button>
+      );
+    }
+    if (!active && canCreateConsolidation && t.isActive) {
+      return (
+        <Button
+          size="sm"
+          variant="outline"
+          className={className}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/consolidations/new?trailerId=${t.id}`);
+          }}
+        >
+          <Container className="size-3.5" />
+          Crear consolidado
+        </Button>
+      );
+    }
+    return null;
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -234,138 +308,138 @@ export const TrailersPage = () => {
               )}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Unidad</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Placas</TableHead>
-                  <TableHead>Capacidad</TableHead>
-                  <TableHead>Espacio ocupado</TableHead>
-                  <TableHead>Salida</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="space-y-3 p-3 md:hidden">
                 {filteredTrailers.map((t) => {
-                  // Lo calcula el back: el consolidado abierto de la unidad
-                  // (va en uno solo a la vez).
-                  const active = t.activeConsolidation;
-                  const occupied = active?.linearFeet ?? null;
-                  const occupiedPct =
-                    occupied !== null
-                      ? Math.min(100, Math.round((occupied / t.capacityLinearFeet) * 100))
-                      : null;
+                  const { active, occupied, occupiedPct } = occupancy(t);
+                  const action = consolidationAction(t, true);
                   return (
-                    <TableRow key={t.id} className="cursor-pointer" onClick={() => setViewing(t)}>
-                      <TableCell>
-                        <button
-                          type="button"
-                          className="flex items-center gap-2 font-mono font-medium text-primary hover:underline"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setViewing(t);
-                          }}
-                        >
+                    <div
+                      key={t.id}
+                      className="cursor-pointer space-y-3 rounded-lg border bg-card p-3 shadow-xs active:bg-muted/40"
+                      onClick={() => setViewing(t)}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="flex min-w-0 items-center gap-2 font-mono font-medium break-all text-primary">
                           <Truck className="size-4 shrink-0 text-muted-foreground" />
                           {t.unitNumber}
-                        </button>
-                      </TableCell>
-                      <TableCell className="text-sm">{t.type}</TableCell>
-                      <TableCell className="font-mono text-sm">{t.plates}</TableCell>
-                      <TableCell className="text-sm">{t.capacityLinearFeet} ft</TableCell>
-                      <TableCell className="min-w-36">
-                        {occupied !== null ? (
-                          <div className="space-y-1">
-                            <p className="text-xs text-muted-foreground">
-                              {occupied.toFixed(1)} / {t.capacityLinearFeet} ft ·{" "}
-                              {occupiedPct}%
-                            </p>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                              <div
-                                className="h-full rounded-full bg-primary"
-                                style={{ width: `${occupiedPct}%` }}
-                              />
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Sin consolidado activo</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm whitespace-nowrap">
-                        {active?.plannedDepartureAt ? (
-                          formatDeparture(active.plannedDepartureAt)
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={t.isActive ? "default" : "outline"}>
+                        </p>
+                        <Badge variant={t.isActive ? "default" : "outline"} className="shrink-0">
                           {t.isActive ? "Activo" : "Inactivo"}
                         </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Ocupada: lleva a su consolidado (aunque la hayan
-                              desactivado después). Libre: crear uno con ella. */}
-                          {active && canViewConsolidation && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="gap-1.5"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/consolidations/${active.id}`);
-                              }}
-                            >
-                              <Container className="size-3.5" />
-                              Ver consolidado
-                            </Button>
-                          )}
-                          {!active && canCreateConsolidation && t.isActive && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="gap-1.5"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/consolidations/new?trailerId=${t.id}`);
-                              }}
-                            >
-                              <Container className="size-3.5" />
-                              Crear consolidado
-                            </Button>
-                          )}
-                          <Button
-                            size="icon"
-                            variant="ghost"
+                      </div>
+                      <p className="text-sm">
+                        {t.type} · <span className="font-mono">{t.plates}</span> ·{" "}
+                        {t.capacityLinearFeet} ft
+                      </p>
+                      <div>
+                        <p className="mb-1 text-xs font-medium">Espacio ocupado</p>
+                        <OccupiedMeter
+                          occupied={occupied}
+                          occupiedPct={occupiedPct}
+                          capacity={t.capacityLinearFeet}
+                        />
+                        {active?.plannedDepartureAt && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Sale {formatDeparture(active.plannedDepartureAt)}
+                          </p>
+                        )}
+                      </div>
+                      {action && <div onClick={(e) => e.stopPropagation()}>{action}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Unidad</TableHead>
+                    <TableHead>Tipo</TableHead>
+                    <TableHead>Placas</TableHead>
+                    <TableHead>Capacidad</TableHead>
+                    <TableHead>Espacio ocupado</TableHead>
+                    <TableHead>Salida</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-right">Acciones</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTrailers.map((t) => {
+                    const { active, occupied, occupiedPct } = occupancy(t);
+                    return (
+                      <TableRow key={t.id} className="cursor-pointer" onClick={() => setViewing(t)}>
+                        <TableCell>
+                          <button
+                            type="button"
+                            className="flex items-center gap-2 font-mono font-medium text-primary hover:underline"
                             onClick={(e) => {
                               e.stopPropagation();
                               setViewing(t);
                             }}
                           >
-                            <Eye className="size-3.5" />
-                          </Button>
-                          {canEdit && (
+                            <Truck className="size-4 shrink-0 text-muted-foreground" />
+                            {t.unitNumber}
+                          </button>
+                        </TableCell>
+                        <TableCell className="text-sm">{t.type}</TableCell>
+                        <TableCell className="font-mono text-sm">{t.plates}</TableCell>
+                        <TableCell className="text-sm">{t.capacityLinearFeet} ft</TableCell>
+                        <TableCell className="min-w-36">
+                          <OccupiedMeter
+                            occupied={occupied}
+                            occupiedPct={occupiedPct}
+                            capacity={t.capacityLinearFeet}
+                          />
+                        </TableCell>
+                        <TableCell className="text-sm whitespace-nowrap">
+                          {active?.plannedDepartureAt ? (
+                            formatDeparture(active.plannedDepartureAt)
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={t.isActive ? "default" : "outline"}>
+                            {t.isActive ? "Activo" : "Inactivo"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {/* Ocupada: lleva a su consolidado (aunque la hayan
+                                desactivado después). Libre: crear uno con ella. */}
+                            {consolidationAction(t)}
                             <Button
                               size="icon"
                               variant="ghost"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                openEdit(t);
+                                setViewing(t);
                               }}
                             >
-                              <Pencil className="size-3.5" />
+                              <Eye className="size-3.5" />
                             </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                            {canEdit && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEdit(t);
+                                }}
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

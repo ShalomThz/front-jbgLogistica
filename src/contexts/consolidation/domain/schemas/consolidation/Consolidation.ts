@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { StatusTone } from "@contexts/shared/domain/schemas/StatusTone";
 import { aggregateRootSchema } from "@contexts/shared/domain/schemas/AggregateRoot";
 import { paginationSchema } from "@contexts/shared/domain/schemas/Pagination";
+import { dimensionsSchema } from "@contexts/shared/domain/schemas/Dimensions";
 import { driverSchema } from "@contexts/shipping/domain/schemas/driver/Driver";
 import { consolidationStages } from "./ConsolidationStages";
 import { shipmentStages } from "@contexts/shipping/domain/schemas/shipment/ShipmentStages";
@@ -117,6 +118,9 @@ export const consolidatedOrderDetailSchema = z.object({
   section: z.string().nullable(),
   comment: z.string().nullable(),
   verifiedByUserId: z.string().nullable(),
+  // Nombre de quien verificó: se muestra aunque ya no tenga el permiso (y por
+  // eso no salga en la lista de verificadores).
+  verifiedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
   verificationStatus: z.enum(consolidatedOrderVerificationStatuses),
   // Cuándo se marcó Revisado/Alerta. `null` en Pendiente.
   verifiedAt: z.string().nullable(),
@@ -328,6 +332,47 @@ export const consolidationStatsSchema = z.object({
 });
 
 export type ConsolidationStats = z.infer<typeof consolidationStatsSchema>;
+
+/** Una orden que se puede subir a un consolidado, sólo con lo que muestra el
+ * selector (`POST /consolidation/available-orders`). */
+export const availableOrderSchema = z.object({
+  id: z.string(),
+  references: z.object({
+    orderNumber: z.string().nullable(),
+    partnerOrderNumber: z.string().nullable(),
+  }),
+  destination: z.object({
+    name: z.string(),
+    customerNumber: z.number().nullable(),
+    address: z.object({ city: z.string(), country: z.string() }),
+  }),
+  store: z.object({ name: z.string() }),
+  package: z.object({ dimensions: dimensionsSchema }),
+});
+
+export type AvailableOrder = z.infer<typeof availableOrderSchema>;
+
+export const findAvailableOrdersResponseSchema = z.object({
+  data: z.array(availableOrderSchema),
+  pagination: paginationSchema,
+});
+
+export type FindAvailableOrdersResponse = z.infer<typeof findAvailableOrdersResponseSchema>;
+
+export interface FindAvailableOrdersRequest {
+  search?: string;
+  orderNumber?: string;
+  country?: string | null;
+  limit: number;
+  offset: number;
+}
+
+/** Quienes pueden quedar como "Usuario verificador" (`GET /consolidation/verifiers`). */
+export const consolidationVerifiersSchema = z.array(
+  z.object({ id: z.string(), name: z.string() }),
+);
+
+export type ConsolidationVerifier = z.infer<typeof consolidationVerifiersSchema>[number];
 
 export const createConsolidationResponseSchema = z.object({
   consolidation: consolidationSchema,

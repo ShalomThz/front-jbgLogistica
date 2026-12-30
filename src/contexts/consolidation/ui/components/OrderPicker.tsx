@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge, Button, Checkbox, Input } from "@contexts/shared/shadcn";
 import { cn } from "@contexts/shared/shadcn/lib/utils";
 import { Eraser, Hash, Package, Search, Trash2 } from "lucide-react";
-import { orderRepository } from "@contexts/sales/infrastructure/services/orders/orderRepository";
+import { consolidationRepository } from "@contexts/consolidation/infrastructure/services/consolidationRepository";
 import { useDebouncedValue } from "@contexts/shared/infrastructure/hooks/useDebouncedValue";
 import { useCountries } from "@contexts/shared/infrastructure/hooks/useCountries";
 import { countryFlag } from "@contexts/shared/domain/countryFlag";
@@ -132,22 +132,10 @@ export const OrderPicker = ({
     staleTime: 0,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      orderRepository.find({
-        filters: [
-          { field: "consolidationId", filterOperator: "IS_NULL", value: null },
-          { field: "status", filterOperator: "=", value: "COMPLETED" },
-          ...(countryFilter
-            ? [
-                {
-                  field: "destination.address.country",
-                  filterOperator: "=" as const,
-                  value: countryFilter,
-                },
-              ]
-            : []),
-        ],
+      consolidationRepository.availableOrders({
         search: debouncedSearch || undefined,
         orderNumber: debouncedOrderNumber || undefined,
+        country: countryFilter,
         limit: 50,
         offset: pageParam,
       }),
@@ -159,9 +147,7 @@ export const OrderPicker = ({
 
   const available = useMemo(
     () => [...new Map(
-      (data?.pages.flatMap((page) => page.data) ?? [])
-        .filter((o) => !o.consolidationId)
-        .map((o) => [o.id, o]),
+      (data?.pages.flatMap((page) => page.data) ?? []).map((o) => [o.id, o]),
     ).values()],
     [data],
   );
